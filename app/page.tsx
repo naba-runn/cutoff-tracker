@@ -1,19 +1,38 @@
-import { Button } from "@/components/ui/button"
+import Link from "next/link"
 
-export default function Page() {
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { SEMESTERS, getBranches } from "@/lib/subjects"
+
+export default function HomePage() {
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
+    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-4 sm:p-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">Cutoff Tracker</h1>
+        <p className="text-sm text-muted-foreground">
+          MIT Manipal · Pick your semester to get started.
+        </p>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {SEMESTERS.map((sem) => (
+          <Link key={sem} href={`/sem/${sem}`} className="rounded-xl">
+            <Card className="h-full transition-colors hover:bg-muted">
+              <CardHeader>
+                <CardDescription>Semester</CardDescription>
+                <CardTitle className="text-3xl">{sem}</CardTitle>
+                <CardDescription>
+                  {getBranches(sem).length} options
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        ))}
       </div>
-    </div>
+    </main>
   )
 }
