@@ -3,6 +3,7 @@
 // Nothing here comes from the server: the API never sends rows back.
 
 import type { ComponentKey, Mode } from "@/lib/marks"
+import { getCurrentSession } from "@/lib/session"
 
 export type SavedSubmission = {
   mode: Mode
@@ -12,9 +13,11 @@ export type SavedSubmission = {
   percentile: number | null // from the server, at the time of submitting
 }
 
-// One localStorage entry per subject, e.g. "cutoff-submission:3:cs:data-structures".
+// One localStorage entry per subject per session, e.g.
+// "cutoff-submission:2026-27-odd:3:cs:data-structures".
+// Including the session means last year's entry doesn't prefill this year's form.
 function storageKey(sem: number, branch: string, subject: string): string {
-  return `cutoff-submission:${sem}:${branch}:${subject}`
+  return `cutoff-submission:${getCurrentSession()}:${sem}:${branch}:${subject}`
 }
 
 export function loadSubmission(

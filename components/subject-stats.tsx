@@ -9,7 +9,8 @@ import { useEffect, useState } from "react"
 
 import { MarksHistogram } from "@/components/marks-histogram"
 import { ShareButton } from "@/components/share-button"
-import type { StatsResponse, SubjectStats as Stats } from "@/lib/stats"
+import { EXACT_EXTREMES_FROM, type PrivateStats } from "@/lib/privacy"
+import type { StatsResponse } from "@/lib/stats"
 
 type SubjectStatsProps = {
   sem: number
@@ -101,15 +102,19 @@ function StatsView({
   stats,
   yourTotal,
 }: {
-  stats: Stats
+  stats: PrivateStats
   yourTotal: number | null
 }) {
+  // While there are few submissions the server rounds highest/lowest to the
+  // nearest 5 (see lib/privacy.ts); "≈" shows they aren't exact.
+  const approx = stats.extremesRounded ? "≈" : ""
+
   const tiles = [
     { label: "Mean", value: stats.mean },
     { label: "Median", value: stats.median },
     { label: "Std dev", value: stats.stdDev },
-    { label: "Highest", value: stats.highest },
-    { label: "Lowest", value: stats.lowest },
+    { label: "Highest", value: `${approx}${stats.highest}` },
+    { label: "Lowest", value: `${approx}${stats.lowest}` },
     { label: "Submissions", value: stats.count },
   ]
 
@@ -146,6 +151,12 @@ function StatsView({
           </div>
         ))}
       </div>
+      {stats.extremesRounded && (
+        <p className="-mt-4 text-xs text-muted-foreground">
+          Highest and lowest are rounded to the nearest 5 until there are{" "}
+          {EXACT_EXTREMES_FROM} submissions, to protect individual students.
+        </p>
+      )}
 
       <div>
         <h3 className="mb-2 text-sm font-medium">Distribution of totals</h3>
