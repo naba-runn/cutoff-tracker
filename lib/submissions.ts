@@ -1,0 +1,37 @@
+// Database reads for submissions. Server-only, because it uses the secret key.
+import "server-only"
+
+import { getSupabase } from "@/lib/supabase-server"
+
+// Supabase returns at most 1000 rows per request, so read in pages of 1000
+// until a page comes back short.
+const PAGE_SIZE = 1000
+
+// Every submitted total for one subject, e.g. [72, 81, 64, ...].
+// These are individual marks: use them to compute aggregates, never send
+// them to the browser.
+export async function getTotals(
+  semester: number,
+  branch: string,
+  subject: string
+): Promise<number[]> {
+  const totals: number[] = []
+
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await getSupabase()
+      .from("submissions")
+      .select("total")
+      .eq("semester", semester)
+      .eq("branch", branch)
+      .eq("subject", subject)
+      .order("id") // a fixed order so pages don't overlap
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) throw error
+
+    for (const row of data) totals.push(row.total)
+    if (data.length < PAGE_SIZE) break
+  }
+
+  return totals
+}

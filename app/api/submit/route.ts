@@ -9,10 +9,15 @@
 //
 // Nothing the browser sends is trusted: every value is checked again here,
 // rounding is redone here, and the total is computed here.
-// The response never contains the saved row, just { ok: true } or an error.
+// The response never contains other students' data. On success it's
+//   { ok: true, total: 82, percentile: 64 }
+// where `percentile` is the % of other submissions below yours, or null while
+// the subject has fewer than 15 submissions.
 
 import { COMPONENTS, TOTAL_MAX, isValidMark, roundUp } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
+import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
+import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
 
 const UUID_PATTERN =
@@ -105,5 +110,17 @@ export async function POST(request: Request) {
     )
   }
 
-  return Response.json({ ok: true })
+  // 6. Work out where this total falls among everyone's. The marks are
+  //    already saved, so if this part fails just leave the percentile out.
+  let percentile: number | null = null
+  try {
+    const totals = await getTotals(sem, branch.slug, subject.slug)
+    if (totals.length >= MIN_SUBMISSIONS) {
+      percentile = percentBelow(totals, total)
+    }
+  } catch (error) {
+    console.error("Failed to compute percentile:", error)
+  }
+
+  return Response.json({ ok: true, total, percentile })
 }

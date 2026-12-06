@@ -41,13 +41,25 @@ type Status =
   | { kind: "success" }
   | { kind: "error"; message: string }
 
+// What POST /api/submit sends back after saving.
+export type SubmitResult = {
+  total: number // the total that was saved, after rounding up
+  percentile: number | null // % of other submissions below yours (null if < 15)
+}
+
 type MarksFormProps = {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "data-structures"
+  onSubmitted: (result: SubmitResult) => void
 }
 
-export function MarksForm({ sem, branch, subject }: MarksFormProps) {
+export function MarksForm({
+  sem,
+  branch,
+  subject,
+  onSubmitted,
+}: MarksFormProps) {
   const [mode, setMode] = useState<Mode>("breakdown")
 
   // Values are kept as the raw text the student typed, and each mode keeps its
@@ -133,7 +145,9 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
       })
 
       if (response.ok) {
+        const result: SubmitResult = await response.json()
         setStatus({ kind: "success" })
+        onSubmitted(result)
       } else {
         // The API sends { error: "..." } explaining what went wrong.
         const data = await response.json().catch(() => null)
