@@ -38,3 +38,18 @@ export function validateMarkText(raw: string, max: number): string | null {
 export function roundUp(value: number): number {
   return Math.ceil(value)
 }
+
+// The breakdown total: each component is rounded up FIRST, then they're added.
+// e.g. { internal: 17.5, midsem: 24.4, endsem: 38.5 } → 18 + 25 + 39 = 82
+// A null component (not filled in yet) counts as 0, so the form can show a
+// running total while the student is still typing.
+export function breakdownTotal(
+  values: Record<ComponentKey, number | null>
+): number {
+  let total = 0
+  for (const c of COMPONENTS) {
+    const value = values[c.key]
+    if (value !== null) total += roundUp(value)
+  }
+  return total
+}

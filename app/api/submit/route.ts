@@ -17,7 +17,13 @@
 // Anti-spam: one row per browser per subject (resubmitting replaces it), and
 // at most 10 saves per IP address per hour (see lib/rate-limit.ts).
 
-import { COMPONENTS, TOTAL_MAX, isValidMark, roundUp } from "@/lib/marks"
+import {
+  COMPONENTS,
+  TOTAL_MAX,
+  breakdownTotal,
+  isValidMark,
+  roundUp,
+} from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 import {
   MAX_SUBMITS_PER_HOUR,
@@ -83,7 +89,7 @@ export async function POST(request: Request) {
     internal = rounded.internal
     midsem = rounded.midsem
     endsem = rounded.endsem
-    total = internal + midsem + endsem // …then add them up
+    total = breakdownTotal({ internal, midsem, endsem }) // …then add them up
   } else if (body.mode === "total") {
     const value = body.total
     if (typeof value !== "number" || !isValidMark(value, TOTAL_MAX)) {

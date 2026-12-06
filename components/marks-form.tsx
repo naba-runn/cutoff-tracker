@@ -29,6 +29,7 @@ import { getBrowserId } from "@/lib/browser-id"
 import {
   COMPONENTS,
   TOTAL_MAX,
+  breakdownTotal,
   roundUp,
   validateMarkText,
   type ComponentKey,
@@ -102,10 +103,7 @@ export function MarksForm({
   }
 
   // Live total for the breakdown: adds up the rounded values that are valid so far.
-  const breakdownTotal = COMPONENTS.reduce(
-    (sum, c) => sum + (rounded[c.key] ?? 0),
-    0
-  )
+  const liveTotal = breakdownTotal(rounded)
 
   // A decimal total is rounded up (null if not valid yet).
   const totalRoundedUp = totalError === null ? roundUp(Number(total)) : null
@@ -250,7 +248,7 @@ export function MarksForm({
           <div className="flex items-baseline justify-between rounded-lg bg-muted px-4 py-3">
             <span className="text-sm text-muted-foreground">Total</span>
             <span className="text-2xl font-semibold tabular-nums">
-              {breakdownTotal}
+              {liveTotal}
               <span className="text-base font-normal text-muted-foreground">
                 {" "}
                 / {TOTAL_MAX}
