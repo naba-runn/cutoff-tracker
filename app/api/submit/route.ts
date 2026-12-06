@@ -36,7 +36,11 @@ import {
   isRateLimited,
   recordSubmit,
 } from "@/lib/rate-limit"
-import { getCurrentSession } from "@/lib/session"
+import {
+  getCurrentSession,
+  isSemesterOpen,
+  semesterOpensIn,
+} from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
@@ -70,13 +74,22 @@ export async function POST(request: Request) {
   const subject = findSubject(sem, branch, String(body.subject))
   if (subject === null) return badRequest("Unknown subject.")
 
-  // 3. Check the browser ID.
+  // 3. Only semesters running this session take submissions (odd semesters
+  //    July–December, even ones January–June). The form hides itself for
+  //    the others, but the browser can't be trusted, so check again here.
+  if (!isSemesterOpen(sem)) {
+    return badRequest(
+      `Submissions for semester ${sem} open in ${semesterOpensIn(sem)}.`
+    )
+  }
+
+  // 4. Check the browser ID.
   const browserId = body.browserId
   if (typeof browserId !== "string" || !UUID_PATTERN.test(browserId)) {
     return badRequest("Invalid browser ID.")
   }
 
-  // 4. Check the marks and round them up.
+  // 5. Check the marks and round them up.
   let internal: number | null = null
   let midsem: number | null = null
   let endsem: number | null = null
@@ -105,7 +118,7 @@ export async function POST(request: Request) {
     return badRequest('Mode must be "breakdown" or "total".')
   }
 
-  // 5. Rate limit: refuse if this IP has already saved 10 times this hour.
+  // 6. Rate limit: refuse if this IP has already saved 10 times this hour.
   //    (Checked after validation, so typos don't use up the allowance.)
   const ipHash = hashIp(getClientIp(request))
   if (await isRateLimited(ipHash)) {
@@ -117,7 +130,7 @@ export async function POST(request: Request) {
     )
   }
 
-  // 6. Save it. If this browser already submitted for this subject this
+  // 7. Save it. If this browser already submitted for this subject this
   //    session, replace that row instead of adding a second one (see the
   //    unique constraint in supabase/schema.sql).
   const session = getCurrentSession()
@@ -148,7 +161,7 @@ export async function POST(request: Request) {
 
   await recordSubmit(ipHash)
 
-  // 7. Work out where this total falls among everyone else's. The marks are
+  // 8. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.
   let percentile: number | null = null
   try {

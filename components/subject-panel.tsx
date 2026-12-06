@@ -6,6 +6,9 @@
 //
 // It also remembers (in this browser's localStorage) what the student
 // submitted, so coming back to the page shows their entry again.
+//
+// Only semesters running this session take submissions (see lib/session.ts).
+// For the others it shows "Submissions open in <month>" instead of the form.
 
 import { useEffect, useState } from "react"
 
@@ -23,6 +26,7 @@ import {
   saveSubmission,
   type SavedSubmission,
 } from "@/lib/saved-submission"
+import { isSemesterOpen, semesterOpensIn, sessionMonths } from "@/lib/session"
 
 type SubjectPanelProps = {
   sem: number
@@ -37,18 +41,28 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
   // This student's entry for this subject (null if they haven't submitted).
   const [saved, setSaved] = useState<SavedSubmission | null>(null)
 
-  // What the form should start with. Read from localStorage once, after the
-  // page loads (localStorage doesn't exist while the page is being built on
-  // the server, so it can't be read any earlier).
+  // What the form should start with, worked out once after the page loads:
+  //   - the saved entry from localStorage (which doesn't exist while the page
+  //     is being built on the server, so it can't be read any earlier), and
+  //   - whether this semester is open, and the current session's months.
+  //     These depend on today's date, and the page is built ahead of time,
+  //     so they must be worked out in the browser, not at build time.
   const [initial, setInitial] = useState<{
     loaded: boolean
     saved: SavedSubmission | null
-  }>({ loaded: false, saved: null })
+    open: boolean
+    months: string // e.g. "Jul–Dec 2026"
+  }>({ loaded: false, saved: null, open: true, months: "" })
 
   useEffect(() => {
     const stored = loadSubmission(sem, branch, subject)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after mount
-    setInitial({ loaded: true, saved: stored })
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage and today's date can only be read after mount
+    setInitial({
+      loaded: true,
+      saved: stored,
+      open: isSemesterOpen(sem),
+      months: sessionMonths(),
+    })
     setSaved(stored)
   }, [sem, branch, subject])
 
@@ -64,20 +78,29 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
         <CardHeader>
           <CardTitle>Add your marks</CardTitle>
           <CardDescription>
+            {initial.open && initial.months && (
+              <>Marks for this semester ({initial.months}). </>
+            )}
             Anonymous. Only totals across all students are ever shown.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {/* `key` makes React rebuild the form once the saved entry has been
-              read, so it starts with those values filled in. */}
-          <MarksForm
-            key={initial.loaded ? "loaded" : "loading"}
-            sem={sem}
-            branch={branch}
-            subject={subject}
-            saved={initial.saved}
-            onSubmitted={handleSubmitted}
-          />
+          {initial.open ? (
+            // `key` makes React rebuild the form once the saved entry has
+            // been read, so it starts with those values filled in.
+            <MarksForm
+              key={initial.loaded ? "loaded" : "loading"}
+              sem={sem}
+              branch={branch}
+              subject={subject}
+              saved={initial.saved}
+              onSubmitted={handleSubmitted}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Submissions open in {semesterOpensIn(sem)}.
+            </p>
+          )}
         </CardContent>
       </Card>
 
