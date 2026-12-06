@@ -7,8 +7,8 @@
 // It also remembers (in this browser's localStorage) what the student
 // submitted, so coming back to the page shows their entry again.
 //
-// Only semesters running this session take submissions (see lib/session.ts).
-// For the others it shows "Submissions open in <month>" instead of the form.
+// Only used for semesters that are open this session: the page shows
+// <SemesterClosed> instead for the others (see lib/session.ts).
 
 import { useEffect, useState } from "react"
 
@@ -26,43 +26,38 @@ import {
   saveSubmission,
   type SavedSubmission,
 } from "@/lib/saved-submission"
-import { isSemesterOpen, semesterOpensIn, sessionMonths } from "@/lib/session"
 
 type SubjectPanelProps = {
   sem: number
   branch: string
   subject: string
+  months: string // the current session's months, e.g. "Jul–Dec 2026"
 }
 
-export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
+export function SubjectPanel({
+  sem,
+  branch,
+  subject,
+  months,
+}: SubjectPanelProps) {
   // Bumped after every submit, which makes <SubjectStats> fetch again.
   const [refreshKey, setRefreshKey] = useState(0)
 
   // This student's entry for this subject (null if they haven't submitted).
   const [saved, setSaved] = useState<SavedSubmission | null>(null)
 
-  // What the form should start with, worked out once after the page loads:
-  //   - the saved entry from localStorage (which doesn't exist while the page
-  //     is being built on the server, so it can't be read any earlier), and
-  //   - whether this semester is open, and the current session's months.
-  //     These depend on today's date, and the page is built ahead of time,
-  //     so they must be worked out in the browser, not at build time.
+  // What the form should start with. Read from localStorage once, after the
+  // page loads (localStorage doesn't exist while the page is being built on
+  // the server, so it can't be read any earlier).
   const [initial, setInitial] = useState<{
     loaded: boolean
     saved: SavedSubmission | null
-    open: boolean
-    months: string // e.g. "Jul–Dec 2026"
-  }>({ loaded: false, saved: null, open: true, months: "" })
+  }>({ loaded: false, saved: null })
 
   useEffect(() => {
     const stored = loadSubmission(sem, branch, subject)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage and today's date can only be read after mount
-    setInitial({
-      loaded: true,
-      saved: stored,
-      open: isSemesterOpen(sem),
-      months: sessionMonths(),
-    })
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after mount
+    setInitial({ loaded: true, saved: stored })
     setSaved(stored)
   }, [sem, branch, subject])
 
@@ -78,29 +73,21 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
         <CardHeader>
           <CardTitle>Add your marks</CardTitle>
           <CardDescription>
-            {initial.open && initial.months && (
-              <>Marks for this semester ({initial.months}). </>
-            )}
-            Anonymous. Only totals across all students are ever shown.
+            Marks for this semester ({months}). Anonymous. Only totals across
+            all students are ever shown.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {initial.open ? (
-            // `key` makes React rebuild the form once the saved entry has
-            // been read, so it starts with those values filled in.
-            <MarksForm
-              key={initial.loaded ? "loaded" : "loading"}
-              sem={sem}
-              branch={branch}
-              subject={subject}
-              saved={initial.saved}
-              onSubmitted={handleSubmitted}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Submissions open in {semesterOpensIn(sem)}.
-            </p>
-          )}
+          {/* `key` makes React rebuild the form once the saved entry has been
+              read, so it starts with those values filled in. */}
+          <MarksForm
+            key={initial.loaded ? "loaded" : "loading"}
+            sem={sem}
+            branch={branch}
+            subject={subject}
+            saved={initial.saved}
+            onSubmitted={handleSubmitted}
+          />
         </CardContent>
       </Card>
 
@@ -111,21 +98,13 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
           <CardTitle>Class stats</CardTitle>
         </CardHeader>
         <CardContent>
-          {initial.open ? (
-            <SubjectStats
-              sem={sem}
-              branch={branch}
-              subject={subject}
-              refreshKey={refreshKey}
-              yourTotal={saved?.savedTotal ?? null}
-            />
-          ) : (
-            // Stats only cover the current session, and nobody can submit
-            // for this semester yet, so there's nothing to show (or share).
-            <p className="text-sm text-muted-foreground">
-              Stats appear once submissions open.
-            </p>
-          )}
+          <SubjectStats
+            sem={sem}
+            branch={branch}
+            subject={subject}
+            refreshKey={refreshKey}
+            yourTotal={saved?.savedTotal ?? null}
+          />
         </CardContent>
       </Card>
     </>
