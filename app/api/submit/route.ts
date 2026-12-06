@@ -1,0 +1,109 @@
+// POST /api/submit — saves one student's marks for one subject.
+//
+// The browser sends JSON like:
+//   { sem: 3, branch: "cs", subject: "data-structures", browserId: "<uuid>",
+//     mode: "breakdown", internal: 17.5, midsem: 24, endsem: 38.5 }
+// or, for total-only:
+//   { sem: 3, branch: "cs", subject: "data-structures", browserId: "<uuid>",
+//     mode: "total", total: 80.2 }
+//
+// Nothing the browser sends is trusted: every value is checked again here,
+// rounding is redone here, and the total is computed here.
+// The response never contains the saved row, just { ok: true } or an error.
+
+import { COMPONENTS, TOTAL_MAX, isValidMark, roundUp } from "@/lib/marks"
+import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
+import { getSupabase } from "@/lib/supabase-server"
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function badRequest(message: string) {
+  return Response.json({ error: message }, { status: 400 })
+}
+
+export async function POST(request: Request) {
+  // 1. Read the JSON body.
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return badRequest("Request body must be JSON.")
+  }
+  if (typeof body !== "object" || body === null) {
+    return badRequest("Request body must be a JSON object.")
+  }
+
+  // 2. Check the subject really exists in data/subjects.json.
+  const sem = parseSemester(String(body.sem))
+  if (sem === null) return badRequest("Unknown semester.")
+
+  const branch = findBranch(sem, String(body.branch))
+  if (branch === null) return badRequest("Unknown branch.")
+
+  const subject = findSubject(sem, branch, String(body.subject))
+  if (subject === null) return badRequest("Unknown subject.")
+
+  // 3. Check the browser ID.
+  const browserId = body.browserId
+  if (typeof browserId !== "string" || !UUID_PATTERN.test(browserId)) {
+    return badRequest("Invalid browser ID.")
+  }
+
+  // 4. Check the marks and round them up.
+  let internal: number | null = null
+  let midsem: number | null = null
+  let endsem: number | null = null
+  let total: number
+
+  if (body.mode === "breakdown") {
+    const rounded: Record<string, number> = {}
+    for (const c of COMPONENTS) {
+      const value = body[c.key]
+      if (typeof value !== "number" || !isValidMark(value, c.max)) {
+        return badRequest(`${c.label} must be a number between 0 and ${c.max}.`)
+      }
+      rounded[c.key] = roundUp(value) // round each component first…
+    }
+    internal = rounded.internal
+    midsem = rounded.midsem
+    endsem = rounded.endsem
+    total = internal + midsem + endsem // …then add them up
+  } else if (body.mode === "total") {
+    const value = body.total
+    if (typeof value !== "number" || !isValidMark(value, TOTAL_MAX)) {
+      return badRequest(`Total must be a number between 0 and ${TOTAL_MAX}.`)
+    }
+    total = roundUp(value)
+  } else {
+    return badRequest('Mode must be "breakdown" or "total".')
+  }
+
+  // 5. Save it. If this browser already submitted for this subject, replace
+  //    that row instead of adding a second one (see the unique constraint in
+  //    supabase/schema.sql).
+  const { error } = await getSupabase().from("submissions").upsert(
+    {
+      semester: sem,
+      branch: branch.slug,
+      subject: subject.slug,
+      internal,
+      midsem,
+      endsem,
+      total,
+      browser_id: browserId,
+    },
+    { onConflict: "browser_id,semester,branch,subject" }
+  )
+
+  if (error) {
+    // Log the details on the server, but don't send them to the browser.
+    console.error("Failed to save submission:", error)
+    return Response.json(
+      { error: "Couldn't save your marks. Please try again." },
+      { status: 500 }
+    )
+  }
+
+  return Response.json({ ok: true })
+}

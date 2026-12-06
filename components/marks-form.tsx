@@ -6,12 +6,10 @@
 //   - "breakdown": internal (/20) + mid-sem (/30) + end-sem (/50)
 //   - "total":     just the final total (/100)
 //
-// Rounding follows the university's system:
-//   - breakdown: each component is rounded UP to a whole number first,
-//     and only then are they added up (17.5 + 24.4 + 38.5 → 18 + 25 + 39 = 82)
-//   - total: a decimal total is rounded UP (80.2 → 81)
+// Every mark is rounded UP to a whole number (see lib/marks.ts). The rounding
+// shown here is just a preview: the server redoes it before saving.
 //
-// For now the submission is only logged to the browser console.
+// Submitting sends the marks to POST /api/submit, which saves them to Supabase.
 
 import { useState } from "react"
 
@@ -25,28 +23,23 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { getBrowserId } from "@/lib/browser-id"
+import {
+  COMPONENTS,
+  TOTAL_MAX,
+  roundUp,
+  validateMarkText,
+  type ComponentKey,
+} from "@/lib/marks"
 
 type Mode = "breakdown" | "total"
 
-// The three components of the breakdown, with their maximum marks.
-const COMPONENTS = [
-  { key: "internal", label: "Internal", max: 20 },
-  { key: "midsem", label: "Mid-sem", max: 30 },
-  { key: "endsem", label: "End-sem", max: 50 },
-] as const
-
-type ComponentKey = (typeof COMPONENTS)[number]["key"]
-
-const TOTAL_MAX = 100
-
-// Checks one typed-in value. Returns an error message, or null if it's fine.
-function validateMark(raw: string, max: number): string | null {
-  if (raw.trim() === "") return "Required"
-  const value = Number(raw)
-  if (!Number.isFinite(value)) return "Enter a number"
-  if (value < 0 || value > max) return `Must be between 0 and ${max}`
-  return null
-}
+// Where the form is in the submit process.
+type Status =
+  | { kind: "idle" }
+  | { kind: "sending" }
+  | { kind: "success" }
+  | { kind: "error"; message: string }
 
 type MarksFormProps = {
   sem: number
@@ -69,21 +62,25 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
   // Only show an error once the student has left a field (or tried to submit),
   // so they don't see "Required" before they've even started typing.
   const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [submitted, setSubmitted] = useState(false)
+  const [status, setStatus] = useState<Status>({ kind: "idle" })
+
+  // Clears the success/error message once the student changes something.
+  function resetStatus() {
+    if (status.kind !== "sending") setStatus({ kind: "idle" })
+  }
 
   const errors: Record<ComponentKey, string | null> = {
-    internal: validateMark(marks.internal, 20),
-    midsem: validateMark(marks.midsem, 30),
-    endsem: validateMark(marks.endsem, 50),
+    internal: validateMarkText(marks.internal, 20),
+    midsem: validateMarkText(marks.midsem, 30),
+    endsem: validateMarkText(marks.endsem, 50),
   }
-  const totalError = validateMark(total, TOTAL_MAX)
+  const totalError = validateMarkText(total, TOTAL_MAX)
 
   // Each component rounded UP to a whole number (null if not valid yet).
   const rounded: Record<ComponentKey, number | null> = {
-    internal:
-      errors.internal === null ? Math.ceil(Number(marks.internal)) : null,
-    midsem: errors.midsem === null ? Math.ceil(Number(marks.midsem)) : null,
-    endsem: errors.endsem === null ? Math.ceil(Number(marks.endsem)) : null,
+    internal: errors.internal === null ? roundUp(Number(marks.internal)) : null,
+    midsem: errors.midsem === null ? roundUp(Number(marks.midsem)) : null,
+    endsem: errors.endsem === null ? roundUp(Number(marks.endsem)) : null,
   }
 
   // Live total for the breakdown: adds up the rounded values that are valid so far.
@@ -93,48 +90,66 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
   )
 
   // A decimal total is rounded up (null if not valid yet).
-  const totalRoundedUp = totalError === null ? Math.ceil(Number(total)) : null
+  const totalRoundedUp = totalError === null ? roundUp(Number(total)) : null
   const breakdownComplete = COMPONENTS.every((c) => errors[c.key] === null)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSubmitted(false)
+    if (status.kind === "sending") return
 
-    if (mode === "breakdown") {
-      if (!breakdownComplete) {
-        setTouched((t) => ({
-          ...t,
-          internal: true,
-          midsem: true,
-          endsem: true,
-        }))
-        return
-      }
-      console.log("Marks submission", {
-        sem,
-        branch,
-        subject,
-        mode,
-        internal: rounded.internal,
-        midsem: rounded.midsem,
-        endsem: rounded.endsem,
-        total: breakdownTotal,
-      })
-    } else {
-      if (totalError !== null) {
-        setTouched((t) => ({ ...t, total: true }))
-        return
-      }
-      console.log("Marks submission", {
-        sem,
-        branch,
-        subject,
-        mode,
-        total: totalRoundedUp,
-      })
+    // Don't send anything until every field in the current mode is valid.
+    if (mode === "breakdown" && !breakdownComplete) {
+      setTouched((t) => ({ ...t, internal: true, midsem: true, endsem: true }))
+      return
+    }
+    if (mode === "total" && totalError !== null) {
+      setTouched((t) => ({ ...t, total: true }))
+      return
     }
 
-    setSubmitted(true)
+    // Send the numbers as typed; the server checks and rounds them itself.
+    const marksToSend =
+      mode === "breakdown"
+        ? {
+            internal: Number(marks.internal),
+            midsem: Number(marks.midsem),
+            endsem: Number(marks.endsem),
+          }
+        : { total: Number(total) }
+
+    setStatus({ kind: "sending" })
+    try {
+      const response = await fetch("/api/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sem,
+          branch,
+          subject,
+          browserId: getBrowserId(),
+          mode,
+          ...marksToSend,
+        }),
+      })
+
+      if (response.ok) {
+        setStatus({ kind: "success" })
+      } else {
+        // The API sends { error: "..." } explaining what went wrong.
+        const data = await response.json().catch(() => null)
+        setStatus({
+          kind: "error",
+          message: data?.error ?? "Something went wrong. Please try again.",
+        })
+      }
+    } catch {
+      // fetch() itself failed: usually no internet connection.
+      setStatus({
+        kind: "error",
+        message:
+          "Couldn't reach the server. Check your connection and try again.",
+      })
+    }
   }
 
   return (
@@ -147,7 +162,7 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
           // so one option is always selected.
           if (value.length > 0) {
             setMode(value[0] as Mode)
-            setSubmitted(false)
+            resetStatus()
           }
         }}
         variant="outline"
@@ -186,7 +201,7 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
                   value={marks[c.key]}
                   onChange={(e) => {
                     setMarks({ ...marks, [c.key]: e.target.value })
-                    setSubmitted(false)
+                    resetStatus()
                   }}
                   onBlur={() => setTouched({ ...touched, [c.key]: true })}
                   aria-invalid={error !== null}
@@ -227,7 +242,7 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
               value={total}
               onChange={(e) => {
                 setTotal(e.target.value)
-                setSubmitted(false)
+                resetStatus()
               }}
               onBlur={() => setTouched({ ...touched, total: true })}
               aria-invalid={touched.total === true && totalError !== null}
@@ -246,13 +261,26 @@ export function MarksForm({ sem, branch, subject }: MarksFormProps) {
         </FieldGroup>
       )}
 
-      <Button type="submit" className="h-11 w-full text-base">
-        Submit anonymously
+      <Button
+        type="submit"
+        className="h-11 w-full text-base"
+        disabled={status.kind === "sending"}
+      >
+        {status.kind === "sending" ? "Submitting…" : "Submit anonymously"}
       </Button>
 
-      {submitted && (
-        <p role="status" className="text-center text-sm text-muted-foreground">
-          Thanks! Your marks were logged (saving to the database comes later).
+      {status.kind === "success" && (
+        <p
+          role="status"
+          className="rounded-lg bg-muted px-4 py-3 text-center text-sm"
+        >
+          ✓ Thanks! Your marks were saved. Submitting again for this subject
+          will replace them.
+        </p>
+      )}
+      {status.kind === "error" && (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {status.message}
         </p>
       )}
     </form>
