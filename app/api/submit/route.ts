@@ -37,11 +37,7 @@ import {
   isRateLimited,
   recordSubmit,
 } from "@/lib/rate-limit"
-import {
-  getCurrentSession,
-  isSemesterOpen,
-  isGradeEntryOpen,
-} from "@/lib/session"
+import { entryClosedReason, getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
@@ -78,14 +74,17 @@ export async function POST(request: Request) {
   // 3. Check what's open (lib/site-config.ts). The page hides the form for
   //    closed semesters, but the browser can't be trusted, so check here too.
   //    Grade entry (Step 4A) is controlled separately from marks entry:
-  //    a final grade is refused unless the semester is in
-  //    GRADE_ENTRY_SEMESTERS. Grades aren't saved yet; that comes in 4A.
-  if (body.finalGrade !== undefined && !isGradeEntryOpen(sem)) {
-    return badRequest(`Grade entry for semester ${sem} isn't open right now.`)
-  }
-  if (!isSemesterOpen(sem)) {
-    return badRequest(`Submissions for semester ${sem} aren't open right now.`)
-  }
+  //    marks need OPEN_SEMESTERS, a grade needs GRADE_ENTRY_SEMESTERS, and a
+  //    grade on its own (for an existing entry) ignores OPEN_SEMESTERS.
+  //    A request with neither is treated as marks, and step 5 rejects it.
+  const hasGrade = body.finalGrade !== undefined
+  const hasMarks = body.mode !== undefined || !hasGrade
+  const closed = entryClosedReason(sem, { marks: hasMarks, grade: hasGrade })
+  if (closed !== null) return badRequest(closed)
+
+  // Saving grades comes in Step 4A. (Unreachable while
+  // GRADE_ENTRY_SEMESTERS is empty.)
+  if (!hasMarks) return badRequest("Saving grades isn't available yet.")
 
   // 4. Check the browser ID.
   const browserId = body.browserId

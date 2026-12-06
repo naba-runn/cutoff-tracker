@@ -25,6 +25,31 @@ export function isGradeEntryOpen(sem: number): boolean {
   return GRADE_ENTRY_SEMESTERS.includes(sem)
 }
 
+// What a request to /api/submit contains: marks, a final grade, or both.
+export type SubmissionParts = { marks: boolean; grade: boolean }
+
+// Why this request can't be accepted right now, or null if it can.
+// Marks and grades are controlled independently: marks need the semester in
+// OPEN_SEMESTERS, a grade needs it in GRADE_ENTRY_SEMESTERS. A grade-only
+// request (for an existing entry) doesn't care whether marks are open.
+// `config` defaults to lib/site-config.ts; tests pass their own.
+export function entryClosedReason(
+  sem: number,
+  parts: SubmissionParts,
+  config: Pick<SiteConfig, "openSemesters" | "gradeEntrySemesters"> = {
+    openSemesters: OPEN_SEMESTERS,
+    gradeEntrySemesters: GRADE_ENTRY_SEMESTERS,
+  }
+): string | null {
+  if (parts.grade && !config.gradeEntrySemesters.includes(sem)) {
+    return `Grade entry for semester ${sem} isn't open right now.`
+  }
+  if (parts.marks && !config.openSemesters.includes(sem)) {
+    return `Submissions for semester ${sem} aren't open right now.`
+  }
+  return null
+}
+
 // A session in readable form: "2026-27-odd" → "2026-27 odd semester".
 export function sessionLabel(session: string): string {
   const [years, half] = splitSession(session)
@@ -75,20 +100,39 @@ export function checkSiteConfig(config: SiteConfig): string[] {
     ...checkSemesterList("GRADE_ENTRY_SEMESTERS", config.gradeEntrySemesters)
   )
 
-  // Marks can only be entered for semesters running in this session.
-  // (Grade entry has no such rule: results often come out a session later.)
+  // Marks and grades are only ever entered for semesters running in the
+  // current session: odd semesters in an odd session, even in an even one.
+  // (Grades are collected before switching to the next session.)
   if (match) {
-    const sessionIsOdd = match[3] === "odd"
-    for (const sem of config.openSemesters) {
-      const semIsOdd = sem % 2 === 1
-      if (semIsOdd !== sessionIsOdd) {
-        problems.push(
-          `OPEN_SEMESTERS has semester ${sem}, but "${config.currentSession}" is an ${match[3]} session.`
-        )
-      }
-    }
+    problems.push(
+      ...checkSessionType("OPEN_SEMESTERS", config.openSemesters, match[3]),
+      ...checkSessionType(
+        "GRADE_ENTRY_SEMESTERS",
+        config.gradeEntrySemesters,
+        match[3]
+      )
+    )
   }
 
+  return problems
+}
+
+// Every semester odd in an "odd" session, even in an "even" one.
+function checkSessionType(
+  name: string,
+  semesters: number[],
+  sessionType: string // "odd" or "even"
+): string[] {
+  const problems: string[] = []
+  for (const sem of semesters) {
+    if (!isValidSemester(sem)) continue // already reported by checkSemesterList
+    const semType = sem % 2 === 1 ? "odd" : "even"
+    if (semType !== sessionType) {
+      problems.push(
+        `${name} has semester ${sem}, but the session is ${sessionType}.`
+      )
+    }
+  }
   return problems
 }
 
@@ -96,7 +140,7 @@ export function checkSiteConfig(config: SiteConfig): string[] {
 function checkSemesterList(name: string, semesters: number[]): string[] {
   const problems: string[] = []
   for (const sem of semesters) {
-    if (!Number.isInteger(sem) || sem < 1 || sem > 8) {
+    if (!isValidSemester(sem)) {
       problems.push(`${name} has ${sem}, but semesters go from 1 to 8.`)
     }
   }
@@ -104,4 +148,9 @@ function checkSemesterList(name: string, semesters: number[]): string[] {
     problems.push(`${name} lists a semester more than once.`)
   }
   return problems
+}
+
+// A whole number from 1 to 8.
+function isValidSemester(sem: number): boolean {
+  return Number.isInteger(sem) && sem >= 1 && sem <= 8
 }

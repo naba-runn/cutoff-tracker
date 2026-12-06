@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   checkSiteConfig,
+  entryClosedReason,
   getCurrentSession,
   isGradeEntryOpen,
   isSemesterOpen,
@@ -42,7 +43,7 @@ describe("checkSiteConfig", () => {
       checkSiteConfig({
         currentSession: "2026-27-even",
         openSemesters: [2, 4, 6, 8],
-        gradeEntrySemesters: [1, 3],
+        gradeEntrySemesters: [2, 4],
       })
     ).toEqual([])
   })
@@ -86,7 +87,7 @@ describe("checkSiteConfig", () => {
 
   it("rejects open semesters that don't match the session type", () => {
     expect(checkSiteConfig({ ...valid, openSemesters: [1, 2] })).toEqual([
-      'OPEN_SEMESTERS has semester 2, but "2026-27-odd" is an odd session.',
+      "OPEN_SEMESTERS has semester 2, but the session is odd.",
     ])
     expect(
       checkSiteConfig({
@@ -97,9 +98,18 @@ describe("checkSiteConfig", () => {
     ).toHaveLength(1)
   })
 
-  it("allows grade entry for any semester, whatever the session", () => {
+  it("rejects grade-entry semesters that don't match the session type", () => {
+    expect(checkSiteConfig({ ...valid, gradeEntrySemesters: [3, 4] })).toEqual([
+      "GRADE_ENTRY_SEMESTERS has semester 4, but the session is odd.",
+    ])
+  })
+
+  it("allows grade entry without marks entry, and the other way round", () => {
     expect(
-      checkSiteConfig({ ...valid, gradeEntrySemesters: [2, 4, 5] })
+      checkSiteConfig({ ...valid, openSemesters: [], gradeEntrySemesters: [3] })
+    ).toEqual([])
+    expect(
+      checkSiteConfig({ ...valid, openSemesters: [3], gradeEntrySemesters: [] })
     ).toEqual([])
   })
 })
@@ -118,6 +128,50 @@ describe("reading the settings", () => {
   it("opens grade entry only for GRADE_ENTRY_SEMESTERS", () => {
     for (let sem = 1; sem <= 8; sem++) {
       expect(isGradeEntryOpen(sem)).toBe(GRADE_ENTRY_SEMESTERS.includes(sem))
+    }
+  })
+})
+
+describe("entryClosedReason", () => {
+  // Semester 3: marks closed, grades open. Semester 5: marks open, grades closed.
+  const config = { openSemesters: [5], gradeEntrySemesters: [3] }
+  const marksOnly = { marks: true, grade: false }
+  const gradeOnly = { marks: false, grade: true }
+  const both = { marks: true, grade: true }
+
+  it("checks only OPEN_SEMESTERS for marks", () => {
+    expect(entryClosedReason(5, marksOnly, config)).toBeNull()
+    expect(entryClosedReason(3, marksOnly, config)).toBe(
+      "Submissions for semester 3 aren't open right now."
+    )
+  })
+
+  it("checks only GRADE_ENTRY_SEMESTERS for a grade on its own", () => {
+    expect(entryClosedReason(3, gradeOnly, config)).toBeNull()
+    expect(entryClosedReason(5, gradeOnly, config)).toBe(
+      "Grade entry for semester 5 isn't open right now."
+    )
+  })
+
+  it("needs both open when marks and a grade come together", () => {
+    expect(entryClosedReason(3, both, config)).not.toBeNull()
+    expect(entryClosedReason(5, both, config)).not.toBeNull()
+    expect(
+      entryClosedReason(7, both, {
+        openSemesters: [7],
+        gradeEntrySemesters: [7],
+      })
+    ).toBeNull()
+  })
+
+  it("uses lib/site-config.ts by default", () => {
+    for (let sem = 1; sem <= 8; sem++) {
+      expect(entryClosedReason(sem, marksOnly) === null).toBe(
+        OPEN_SEMESTERS.includes(sem)
+      )
+      expect(entryClosedReason(sem, gradeOnly) === null).toBe(
+        GRADE_ENTRY_SEMESTERS.includes(sem)
+      )
     }
   })
 })
