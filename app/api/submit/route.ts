@@ -14,8 +14,12 @@
 // where `percentile` is the % of other submissions below yours, or null
 // while the subject has fewer than 15 submissions.
 //
-// Anti-spam: one row per browser per subject (resubmitting replaces it), and
-// at most 10 saves per IP address per hour (see lib/rate-limit.ts).
+// Every submission is tagged with the current academic session (e.g.
+// "2026-27-odd", see lib/session.ts); the browser never chooses it.
+//
+// Anti-spam: one row per browser per subject per session (resubmitting
+// replaces it), and at most 10 saves per IP address per hour
+// (see lib/rate-limit.ts).
 
 import {
   COMPONENTS,
@@ -32,6 +36,7 @@ import {
   isRateLimited,
   recordSubmit,
 } from "@/lib/rate-limit"
+import { getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
@@ -112,11 +117,13 @@ export async function POST(request: Request) {
     )
   }
 
-  // 6. Save it. If this browser already submitted for this subject, replace
-  //    that row instead of adding a second one (see the unique constraint in
-  //    supabase/schema.sql).
+  // 6. Save it. If this browser already submitted for this subject this
+  //    session, replace that row instead of adding a second one (see the
+  //    unique constraint in supabase/schema.sql).
+  const session = getCurrentSession()
   const { error } = await getSupabase().from("submissions").upsert(
     {
+      session,
       semester: sem,
       branch: branch.slug,
       subject: subject.slug,
@@ -127,7 +134,7 @@ export async function POST(request: Request) {
       browser_id: browserId,
       updated_at: new Date().toISOString(), // created_at keeps the first time
     },
-    { onConflict: "browser_id,semester,branch,subject" }
+    { onConflict: "browser_id,session,semester,branch,subject" }
   )
 
   if (error) {
@@ -145,7 +152,13 @@ export async function POST(request: Request) {
   //    already saved, so if this part fails just leave the percentile out.
   let percentile: number | null = null
   try {
-    const others = await getTotals(sem, branch.slug, subject.slug, browserId)
+    const others = await getTotals(
+      session,
+      sem,
+      branch.slug,
+      subject.slug,
+      browserId
+    )
     // +1 for this student's own submission.
     if (others.length + 1 >= MIN_SUBMISSIONS) {
       percentile = percentBelow(others, total)

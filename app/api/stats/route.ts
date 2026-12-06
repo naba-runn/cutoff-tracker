@@ -1,12 +1,17 @@
 // GET /api/stats?sem=3&branch=cs&subject=data-structures
 //
-// Returns ONLY aggregate statistics for one subject, never individual rows.
+// Returns ONLY aggregate statistics for one subject in the CURRENT session
+// (see lib/session.ts), never individual rows.
 //   - fewer than 15 submissions: { enough: false, count, needed: 15 }
 //   - otherwise: { enough: true, count, mean, median, ..., histogram }
 //     based on every valid submission (no outliers are removed).
+//     Under 30 submissions, highest/lowest are rounded to the nearest 5
+//     (see lib/privacy.ts) and `extremesRounded` is true.
 
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
+import { applyPrivacy } from "@/lib/privacy"
+import { getCurrentSession } from "@/lib/session"
 import { getTotals } from "@/lib/submissions"
 
 function badRequest(message: string) {
@@ -27,7 +32,12 @@ export async function GET(request: Request) {
 
   let totals: number[]
   try {
-    totals = await getTotals(sem, branch.slug, subject.slug)
+    totals = await getTotals(
+      getCurrentSession(),
+      sem,
+      branch.slug,
+      subject.slug
+    )
   } catch (error) {
     console.error("Failed to load stats:", error)
     return Response.json(
@@ -46,7 +56,10 @@ export async function GET(request: Request) {
     return Response.json(body)
   }
 
-  const body: StatsResponse = { enough: true, ...computeStats(totals) }
+  const body: StatsResponse = {
+    enough: true,
+    ...applyPrivacy(computeStats(totals)),
+  }
 
   return Response.json(body)
 }

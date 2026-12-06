@@ -26,7 +26,7 @@ export type SubjectStats = {
 // What GET /api/stats returns.
 export type StatsResponse =
   | { enough: false; count: number; needed: number }
-  | ({ enough: true } & SubjectStats)
+  | ({ enough: true } & SubjectStats & { extremesRounded: boolean })
 
 // Rounds to 1 decimal place: 72.3456 → 72.3
 function round1(n: number): number {

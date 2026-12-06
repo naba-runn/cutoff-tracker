@@ -7,12 +7,14 @@ import { getSupabase } from "@/lib/supabase-server"
 // until a page comes back short.
 const PAGE_SIZE = 1000
 
-// Every submitted total for one subject, e.g. [72, 81, 64, ...].
+// Every submitted total for one subject in one session (e.g. "2026-27-odd"),
+// e.g. [72, 81, 64, ...].
 // Pass `excludeBrowserId` to leave out one browser's own submission (used to
 // compare a student against everyone else).
 // These are individual marks: use them to compute aggregates, never send
 // them to the browser.
 export async function getTotals(
+  session: string,
   semester: number,
   branch: string,
   subject: string,
@@ -24,6 +26,7 @@ export async function getTotals(
     let query = getSupabase()
       .from("submissions")
       .select("total")
+      .eq("session", session)
       .eq("semester", semester)
       .eq("branch", branch)
       .eq("subject", subject)
