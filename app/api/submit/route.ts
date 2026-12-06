@@ -11,8 +11,8 @@
 // rounding is redone here, and the total is computed here.
 // The response never contains other students' data. On success it's
 //   { ok: true, total: 82, percentile: 64 }
-// where `percentile` is the % of other submissions below yours (extreme
-// outliers left out), or null while the subject has fewer than 15 submissions.
+// where `percentile` is the % of other submissions below yours, or null
+// while the subject has fewer than 15 submissions.
 //
 // Anti-spam: one row per browser per subject (resubmitting replaces it), and
 // at most 10 saves per IP address per hour (see lib/rate-limit.ts).
@@ -32,7 +32,7 @@ import {
   isRateLimited,
   recordSubmit,
 } from "@/lib/rate-limit"
-import { MIN_SUBMISSIONS, percentBelow, removeOutliers } from "@/lib/stats"
+import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
 
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
     const others = await getTotals(sem, branch.slug, subject.slug, browserId)
     // +1 for this student's own submission.
     if (others.length + 1 >= MIN_SUBMISSIONS) {
-      percentile = percentBelow(removeOutliers(others).kept, total)
+      percentile = percentBelow(others, total)
     }
   } catch (error) {
     console.error("Failed to compute percentile:", error)

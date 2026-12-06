@@ -2,17 +2,11 @@
 //
 // Returns ONLY aggregate statistics for one subject, never individual rows.
 //   - fewer than 15 submissions: { enough: false, count, needed: 15 }
-//   - otherwise: { enough: true, count, excluded, mean, median, ..., histogram }
-//     where extreme outliers are left out of every number, `excluded` says
-//     how many, and `count` is how many the stats are based on.
+//   - otherwise: { enough: true, count, mean, median, ..., histogram }
+//     based on every valid submission (no outliers are removed).
 
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
-import {
-  MIN_SUBMISSIONS,
-  computeStats,
-  removeOutliers,
-  type StatsResponse,
-} from "@/lib/stats"
+import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 
 function badRequest(message: string) {
@@ -52,8 +46,7 @@ export async function GET(request: Request) {
     return Response.json(body)
   }
 
-  const { kept, excluded } = removeOutliers(totals)
-  const body: StatsResponse = { enough: true, excluded, ...computeStats(kept) }
+  const body: StatsResponse = { enough: true, ...computeStats(totals) }
 
   return Response.json(body)
 }

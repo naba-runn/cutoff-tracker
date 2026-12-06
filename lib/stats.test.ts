@@ -1,7 +1,7 @@
 // Tests for lib/stats.ts. Run with `npm test`.
 import { describe, expect, it } from "vitest"
 
-import { computeStats, percentBelow, removeOutliers } from "@/lib/stats"
+import { computeStats, percentBelow } from "@/lib/stats"
 
 describe("computeStats", () => {
   it("handles a single value", () => {
@@ -63,61 +63,26 @@ describe("computeStats", () => {
     })
   })
 
+  it("includes a 100 in a tightly bunched class", () => {
+    // Nothing is left out as an "outlier": a real topper always counts.
+    const stats = computeStats([40, 45, 48, 50, 52, 55, 58, 100])
+    expect(stats.count).toBe(8)
+    expect(stats.highest).toBe(100)
+    expect(stats.mean).toBe(56) // 448 / 8
+    // p90 sits between 58 and 100: 58 + 0.3 × 42 = 70.6
+    expect(stats.percentiles).toEqual({
+      p25: 47.3,
+      p50: 51,
+      p75: 55.8,
+      p90: 70.6,
+    })
+    expect(stats.histogram[9].count).toBe(1)
+  })
+
   it("does not change the array it was given", () => {
     const totals = [80, 20, 50]
     computeStats(totals)
     expect(totals).toEqual([80, 20, 50])
-  })
-})
-
-describe("removeOutliers", () => {
-  it("keeps everything when there are fewer than 4 values", () => {
-    expect(removeOutliers([0, 50, 100])).toEqual({
-      kept: [0, 50, 100],
-      excluded: 0,
-    })
-  })
-
-  it("drops a joke entry far below everyone else", () => {
-    // Middle half is 60–78 (IQR 18), so the low fence is 60 − 54 = 6.
-    const totals = [2, 60, 62, 65, 70, 72, 75, 78, 80]
-    const { kept, excluded } = removeOutliers(totals)
-    expect(excluded).toBe(1)
-    expect(kept).not.toContain(2)
-  })
-
-  it("keeps a student who simply did badly", () => {
-    // Middle half is 62–75 (IQR 13), so the low fence is 62 − 39 = 23.
-    const totals = [30, 60, 62, 65, 70, 72, 75, 78, 80]
-    expect(removeOutliers(totals).excluded).toBe(0)
-  })
-
-  it("keeps low and high scorers in a normally spread class", () => {
-    // IQR is about 20, so the fences (−4.5 and 137) are outside 0–100.
-    const totals = [35, 48, 55, 60, 64, 68, 72, 78, 85, 97]
-    expect(removeOutliers(totals).excluded).toBe(0)
-  })
-
-  it("can drop a real topper when everyone else is tightly bunched", () => {
-    // Middle half is 47.25–55.75 (IQR 8.5), so the high fence is 81.25.
-    // This is how the rule works, and docs/PLAN.md keeps it as it is.
-    const totals = [40, 45, 48, 50, 52, 55, 58, 100]
-    expect(removeOutliers(totals).excluded).toBe(1)
-  })
-
-  it("keeps values exactly on a fence", () => {
-    // q1 = 10, q3 = 12, IQR = 2 → fences are 4 and 18.
-    const totals = [4, 10, 10, 11, 12, 12, 18]
-    expect(removeOutliers(totals).excluded).toBe(0)
-  })
-
-  it("with identical values (IQR 0), drops anything different", () => {
-    // Everyone scored 70 except one: the fences are both 70.
-    const totals = [70, 70, 70, 70, 70, 71]
-    expect(removeOutliers(totals)).toEqual({
-      kept: [70, 70, 70, 70, 70],
-      excluded: 1,
-    })
   })
 })
 

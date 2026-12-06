@@ -28,8 +28,8 @@ Hard rules:
 - No login, no accounts, ever.
 - APIs return aggregates only, never individual rows.
 - No IP-based rate limiting (campus Wi-Fi shares IP addresses).
-- Outlier handling stays as it is: Tukey far-out fences (3 × IQR) in
-  lib/stats.ts. Don't tighten it; real low and high scorers must count.
+- No outlier removal: every valid submission counts; trolling is handled
+  by validation, browser_id, Turnstile and manual deletion.
 - Mobile-first: most users open links from WhatsApp.
 
 ## Already built (do not rebuild)
@@ -38,7 +38,7 @@ Hard rules:
   total-only mode; shared validation and round-up rules in lib/marks.ts.
 - POST /api/submit: server-side validation, upsert per
   (browser_id, semester, branch, subject), percentile in the response.
-- GET /api/stats: aggregates only, MIN_SUBMISSIONS = 15, outlier exclusion.
+- GET /api/stats: aggregates only, MIN_SUBMISSIONS = 15.
 - lib/stats.ts, lib/browser-id.ts, lib/saved-submission.ts (prefill +
   "already submitted"), share button, histogram.
 - supabase/schema.sql and supabase/migrations/002_anti_spam.sql.
@@ -57,7 +57,7 @@ Hard rules:
 
 0B
 1. Set up Vitest and a `test` script. Write tests for the EXISTING logic:
-   lib/stats.ts (computeStats, removeOutliers, percentBelow; edge cases:
+   lib/stats.ts (computeStats, percentBelow; edge cases:
    1 value, identical values, even/odd counts, fewer than 4 values),
    lib/marks.ts (validateMarkText, roundUp, breakdown totals), and
    lib/subjects.ts (parseSemester, findBranch, findSubject).
