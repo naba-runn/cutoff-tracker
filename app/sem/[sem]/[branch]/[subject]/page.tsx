@@ -1,15 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { MarksForm } from "@/components/marks-form"
+import { SubjectPanel } from "@/components/subject-panel"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   SEMESTERS,
   findBranch,
@@ -64,17 +57,7 @@ export default async function SubjectPage(
         </p>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Add your marks</CardTitle>
-          <CardDescription>
-            Anonymous. Only totals across all students are ever shown.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <MarksForm sem={sem} branch={branch.slug} subject={subject.slug} />
-        </CardContent>
-      </Card>
+      <SubjectPanel sem={sem} branch={branch.slug} subject={subject.slug} />
     </main>
   )
 }
