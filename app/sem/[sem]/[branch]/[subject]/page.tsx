@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
+import { SemesterClosed } from "@/components/semester-closed"
 import { SubjectPanel } from "@/components/subject-panel"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,6 +12,14 @@ import {
   getSubjects,
   parseSemester,
 } from "@/lib/subjects"
+import { isSemesterOpen, sessionMonths } from "@/lib/session"
+
+// Rebuild each page at most once an hour (in seconds). The page depends on
+// today's date (is this semester open? which months?), and pre-built pages
+// would otherwise stay as they were on deploy day. Around midnight on 1 Jan
+// and 1 Jul a page can be up to about an hour out of date; that's fine,
+// because /api/submit checks the semester again on every submission.
+export const revalidate = 3600
 
 // Pre-build every subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
 export function generateStaticParams() {
@@ -57,7 +66,17 @@ export default async function SubjectPage(
         </p>
       </header>
 
-      <SubjectPanel sem={sem} branch={branch.slug} subject={subject.slug} />
+      {/* Only semesters running this session take submissions. */}
+      {isSemesterOpen(sem) ? (
+        <SubjectPanel
+          sem={sem}
+          branch={branch.slug}
+          subject={subject.slug}
+          months={sessionMonths()}
+        />
+      ) : (
+        <SemesterClosed sem={sem} />
+      )}
     </main>
   )
 }
