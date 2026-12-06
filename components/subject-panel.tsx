@@ -111,13 +111,21 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
           <CardTitle>Class stats</CardTitle>
         </CardHeader>
         <CardContent>
-          <SubjectStats
-            sem={sem}
-            branch={branch}
-            subject={subject}
-            refreshKey={refreshKey}
-            yourTotal={saved?.savedTotal ?? null}
-          />
+          {initial.open ? (
+            <SubjectStats
+              sem={sem}
+              branch={branch}
+              subject={subject}
+              refreshKey={refreshKey}
+              yourTotal={saved?.savedTotal ?? null}
+            />
+          ) : (
+            // Stats only cover the current session, and nobody can submit
+            // for this semester yet, so there's nothing to show (or share).
+            <p className="text-sm text-muted-foreground">
+              Stats appear once submissions open.
+            </p>
+          )}
         </CardContent>
       </Card>
     </>
