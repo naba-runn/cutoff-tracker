@@ -23,3 +23,12 @@ so students can estimate grade cutoffs.
   APIs return aggregates only.
 - Mobile-first: most users open links from WhatsApp on phones.
 - Keep code simple and readable; I'm learning Next.js, so prefer clarity over clever abstractions.
+
+**Build plan:** `docs/PLAN.md`. Work through it one step at a time.
+
+**Workflow rules:**
+- Work on a branch and open a pull request; never commit straight to `main`.
+- Never commit secrets. Real keys live only in `.env.local` (gitignored) and Vercel.
+- Every database change = a new numbered file in `supabase/migrations/`
+  (safe to run more than once) AND an update to `supabase/schema.sql`.
+- Logic in `lib/` gets Vitest tests next to it (e.g. `lib/stats.test.ts`); run `npm test`.

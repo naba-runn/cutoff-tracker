@@ -70,9 +70,7 @@ export function SubjectStats({
   if (!stats.enough) {
     return <NotEnoughYet count={stats.count} needed={stats.needed} />
   }
-  return (
-    <StatsView stats={stats} excluded={stats.excluded} yourTotal={yourTotal} />
-  )
+  return <StatsView stats={stats} yourTotal={yourTotal} />
 }
 
 function NotEnoughYet({ count, needed }: { count: number; needed: number }) {
@@ -101,11 +99,9 @@ function NotEnoughYet({ count, needed }: { count: number; needed: number }) {
 
 function StatsView({
   stats,
-  excluded,
   yourTotal,
 }: {
   stats: Stats
-  excluded: number // extreme outliers left out of the stats
   yourTotal: number | null
 }) {
   const tiles = [
@@ -181,8 +177,6 @@ function StatsView({
 
       <p className="text-xs text-muted-foreground">
         Based on {stats.count} self-reported submissions; may lean high.
-        {excluded > 0 &&
-          ` ${excluded} extreme ${excluded === 1 ? "outlier was" : "outliers were"} left out.`}
       </p>
     </div>
   )

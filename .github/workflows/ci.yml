@@ -1,0 +1,39 @@
+# CI = "continuous integration": GitHub runs these checks on every pull request
+# and every push to main. If any step fails, the PR shows a red ❌.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx next typegen && npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Fake values: the build never connects to Supabase, it only needs
+          # them to exist. Real keys live in Vercel, never in this file.
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_SECRET_KEY: dummy-key-for-ci
