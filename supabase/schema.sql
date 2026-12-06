@@ -1,4 +1,6 @@
+-- The full schema, for setting up a NEW project from scratch.
 -- Run this once in the Supabase dashboard: SQL Editor → New query → paste → Run.
+-- (An existing project should run the files in supabase/migrations/ instead.)
 
 create table public.submissions (
   id          bigint generated always as identity primary key,
@@ -15,6 +17,7 @@ create table public.submissions (
 
   browser_id  uuid        not null,  -- random ID from the student's browser
   created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),  -- last resubmission
 
   -- Either all three components are filled in (and add up to the total),
   -- or none are (total-only mode).
@@ -40,3 +43,14 @@ alter table public.submissions enable row level security;
 
 -- Belt and braces: also remove the default table permissions for the public roles.
 revoke all on public.submissions from anon, authenticated;
+
+-- Rate limiting (see supabase/migrations/002_anti_spam.sql for details).
+create table public.submit_attempts (
+  id          bigint generated always as identity primary key,
+  ip_hash     text        not null,
+  created_at  timestamptz not null default now()
+);
+create index submit_attempts_ip_time_idx
+  on public.submit_attempts (ip_hash, created_at);
+alter table public.submit_attempts enable row level security;
+revoke all on public.submit_attempts from anon, authenticated;

@@ -14,6 +14,9 @@ export const COMPONENTS = [
 
 export type ComponentKey = (typeof COMPONENTS)[number]["key"]
 
+// How the student entered their marks: all three components, or just the total.
+export type Mode = "breakdown" | "total"
+
 export const TOTAL_MAX = 100
 
 // True if `value` is a real number between 0 and `max` (decimals allowed).
