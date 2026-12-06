@@ -10,6 +10,8 @@
 // shown here is just a preview: the server redoes it before saving.
 //
 // Submitting sends the marks to POST /api/submit, which saves them to Supabase.
+// If `saved` is given (this browser submitted before), the form starts filled
+// in with those marks and the button says "Update".
 
 import { useState } from "react"
 
@@ -30,19 +32,19 @@ import {
   roundUp,
   validateMarkText,
   type ComponentKey,
+  type Mode,
 } from "@/lib/marks"
-
-type Mode = "breakdown" | "total"
+import type { SavedSubmission } from "@/lib/saved-submission"
 
 // Where the form is in the submit process.
 type Status =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "success" }
+  | { kind: "success"; wasUpdate: boolean }
   | { kind: "error"; message: string }
 
 // What POST /api/submit sends back after saving.
-export type SubmitResult = {
+type SubmitResponse = {
   total: number // the total that was saved, after rounding up
   percentile: number | null // % of other submissions below yours (null if < 15)
 }
@@ -51,25 +53,29 @@ type MarksFormProps = {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "data-structures"
-  onSubmitted: (result: SubmitResult) => void
+  saved: SavedSubmission | null // what this browser submitted before, if anything
+  onSubmitted: (saved: SavedSubmission) => void
 }
 
 export function MarksForm({
   sem,
   branch,
   subject,
+  saved,
   onSubmitted,
 }: MarksFormProps) {
-  const [mode, setMode] = useState<Mode>("breakdown")
+  const [mode, setMode] = useState<Mode>(saved?.mode ?? "breakdown")
 
   // Values are kept as the raw text the student typed, and each mode keeps its
   // own values, so switching modes back and forth doesn't lose anything.
-  const [marks, setMarks] = useState<Record<ComponentKey, string>>({
-    internal: "",
-    midsem: "",
-    endsem: "",
-  })
-  const [total, setTotal] = useState("")
+  const [marks, setMarks] = useState<Record<ComponentKey, string>>(
+    saved?.marks ?? { internal: "", midsem: "", endsem: "" }
+  )
+  const [total, setTotal] = useState(saved?.total ?? "")
+
+  // True once this browser has an entry for this subject, so the next submit
+  // replaces it.
+  const [alreadySubmitted, setAlreadySubmitted] = useState(saved !== null)
 
   // Only show an error once the student has left a field (or tried to submit),
   // so they don't see "Required" before they've even started typing.
@@ -145,9 +151,16 @@ export function MarksForm({
       })
 
       if (response.ok) {
-        const result: SubmitResult = await response.json()
-        setStatus({ kind: "success" })
-        onSubmitted(result)
+        const result: SubmitResponse = await response.json()
+        setStatus({ kind: "success", wasUpdate: alreadySubmitted })
+        setAlreadySubmitted(true)
+        onSubmitted({
+          mode,
+          marks,
+          total,
+          savedTotal: result.total,
+          percentile: result.percentile,
+        })
       } else {
         // The API sends { error: "..." } explaining what went wrong.
         const data = await response.json().catch(() => null)
@@ -168,6 +181,12 @@ export function MarksForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      {alreadySubmitted && (
+        <p className="rounded-lg border px-4 py-3 text-sm">
+          You&apos;ve already submitted — editing replaces your entry.
+        </p>
+      )}
+
       {/* Two-option switch: tapping the other option switches immediately. */}
       <ToggleGroup
         value={[mode]}
@@ -280,7 +299,13 @@ export function MarksForm({
         className="h-11 w-full text-base"
         disabled={status.kind === "sending"}
       >
-        {status.kind === "sending" ? "Submitting…" : "Submit anonymously"}
+        {status.kind === "sending"
+          ? alreadySubmitted
+            ? "Updating…"
+            : "Submitting…"
+          : alreadySubmitted
+            ? "Update"
+            : "Submit anonymously"}
       </Button>
 
       {status.kind === "success" && (
@@ -288,8 +313,9 @@ export function MarksForm({
           role="status"
           className="rounded-lg bg-muted px-4 py-3 text-center text-sm"
         >
-          ✓ Thanks! Your marks were saved. Submitting again for this subject
-          will replace them.
+          {status.wasUpdate
+            ? "✓ Updated. Your earlier entry was replaced."
+            : "✓ Thanks! Your marks were saved."}
         </p>
       )}
       {status.kind === "error" && (

@@ -3,10 +3,13 @@
 // Everything below the subject's title: the marks form and the stats.
 // It lives in one component because the two talk to each other: after a
 // student submits, the stats reload and show where their total falls.
+//
+// It also remembers (in this browser's localStorage) what the student
+// submitted, so coming back to the page shows their entry again.
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
-import { MarksForm, type SubmitResult } from "@/components/marks-form"
+import { MarksForm } from "@/components/marks-form"
 import { SubjectStats } from "@/components/subject-stats"
 import {
   Card,
@@ -15,6 +18,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  loadSubmission,
+  saveSubmission,
+  type SavedSubmission,
+} from "@/lib/saved-submission"
 
 type SubjectPanelProps = {
   sem: number
@@ -25,11 +33,28 @@ type SubjectPanelProps = {
 export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
   // Bumped after every submit, which makes <SubjectStats> fetch again.
   const [refreshKey, setRefreshKey] = useState(0)
-  // This student's latest result (null until they submit).
-  const [result, setResult] = useState<SubmitResult | null>(null)
 
-  function handleSubmitted(newResult: SubmitResult) {
-    setResult(newResult)
+  // This student's entry for this subject (null if they haven't submitted).
+  const [saved, setSaved] = useState<SavedSubmission | null>(null)
+
+  // What the form should start with. Read from localStorage once, after the
+  // page loads (localStorage doesn't exist while the page is being built on
+  // the server, so it can't be read any earlier).
+  const [initial, setInitial] = useState<{
+    loaded: boolean
+    saved: SavedSubmission | null
+  }>({ loaded: false, saved: null })
+
+  useEffect(() => {
+    const stored = loadSubmission(sem, branch, subject)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after mount
+    setInitial({ loaded: true, saved: stored })
+    setSaved(stored)
+  }, [sem, branch, subject])
+
+  function handleSubmitted(newSaved: SavedSubmission) {
+    saveSubmission(sem, branch, subject, newSaved)
+    setSaved(newSaved)
     setRefreshKey((k) => k + 1)
   }
 
@@ -43,16 +68,20 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {/* `key` makes React rebuild the form once the saved entry has been
+              read, so it starts with those values filled in. */}
           <MarksForm
+            key={initial.loaded ? "loaded" : "loading"}
             sem={sem}
             branch={branch}
             subject={subject}
+            saved={initial.saved}
             onSubmitted={handleSubmitted}
           />
         </CardContent>
       </Card>
 
-      {result && <YourPosition result={result} />}
+      {saved && <YourPosition saved={saved} />}
 
       <Card>
         <CardHeader>
@@ -64,7 +93,7 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
             branch={branch}
             subject={subject}
             refreshKey={refreshKey}
-            yourTotal={result?.total ?? null}
+            yourTotal={saved?.savedTotal ?? null}
           />
         </CardContent>
       </Card>
@@ -72,22 +101,26 @@ export function SubjectPanel({ sem, branch, subject }: SubjectPanelProps) {
   )
 }
 
-function YourPosition({ result }: { result: SubmitResult }) {
+function YourPosition({ saved }: { saved: SavedSubmission }) {
   return (
     <Card>
       <CardContent className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">Your total</p>
         <p className="text-3xl font-semibold tabular-nums">
-          {result.total}
+          {saved.savedTotal}
           <span className="text-base font-normal text-muted-foreground">
             {" "}
             / 100
           </span>
         </p>
-        {result.percentile !== null ? (
+        {saved.percentile !== null ? (
           <p className="text-sm">
-            Higher than <strong>{result.percentile}%</strong> of other
-            submissions.
+            Higher than <strong>{saved.percentile}%</strong> of other
+            submissions{" "}
+            <span className="text-muted-foreground">
+              (when you last submitted)
+            </span>
+            .
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">

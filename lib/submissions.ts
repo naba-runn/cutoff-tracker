@@ -8,22 +8,29 @@ import { getSupabase } from "@/lib/supabase-server"
 const PAGE_SIZE = 1000
 
 // Every submitted total for one subject, e.g. [72, 81, 64, ...].
+// Pass `excludeBrowserId` to leave out one browser's own submission (used to
+// compare a student against everyone else).
 // These are individual marks: use them to compute aggregates, never send
 // them to the browser.
 export async function getTotals(
   semester: number,
   branch: string,
-  subject: string
+  subject: string,
+  excludeBrowserId?: string
 ): Promise<number[]> {
   const totals: number[] = []
 
   for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await getSupabase()
+    let query = getSupabase()
       .from("submissions")
       .select("total")
       .eq("semester", semester)
       .eq("branch", branch)
       .eq("subject", subject)
+
+    if (excludeBrowserId) query = query.neq("browser_id", excludeBrowserId)
+
+    const { data, error } = await query
       .order("id") // a fixed order so pages don't overlap
       .range(from, from + PAGE_SIZE - 1)
 

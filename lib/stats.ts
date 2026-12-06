@@ -13,7 +13,7 @@ export type HistogramBucket = {
 }
 
 export type SubjectStats = {
-  count: number
+  count: number // submissions the stats are based on (outliers left out)
   mean: number
   median: number
   stdDev: number
@@ -26,7 +26,7 @@ export type SubjectStats = {
 // What GET /api/stats returns.
 export type StatsResponse =
   | { enough: false; count: number; needed: number }
-  | ({ enough: true } & SubjectStats)
+  | ({ enough: true; excluded: number } & SubjectStats)
 
 // Rounds to 1 decimal place: 72.3456 → 72.3
 function round1(n: number): number {
@@ -85,12 +85,35 @@ export function computeStats(totals: number[]): SubjectStats {
   }
 }
 
-// What percentage of OTHER students scored strictly below `yours`.
-// `totals` includes your own submission, so it's left out of the count.
+// Splits totals into the ones to use and "extreme outliers" to leave out,
+// using Tukey's far-out fences: anything more than 3 × IQR below the 25th
+// percentile or above the 75th. (IQR = 75th − 25th percentile: the spread of
+// the middle half.)
+// e.g. if the middle half scored 60–78, IQR = 18, so only totals below 6
+// would be dropped. It's deliberately loose: it catches joke entries like 0
+// or 2, not students who simply did badly or very well.
+export function removeOutliers(totals: number[]): {
+  kept: number[]
+  excluded: number
+} {
+  if (totals.length < 4) return { kept: totals, excluded: 0 }
+
+  const sorted = [...totals].sort((a, b) => a - b)
+  const q1 = percentile(sorted, 25)
+  const q3 = percentile(sorted, 75)
+  const iqr = q3 - q1
+  const low = q1 - 3 * iqr
+  const high = q3 + 3 * iqr
+
+  const kept = sorted.filter((t) => t >= low && t <= high)
+  return { kept, excluded: sorted.length - kept.length }
+}
+
+// What percentage of `others` scored strictly below `yours`.
+// `others` must NOT include your own submission.
 // e.g. 0 → nobody scored lower; 90 → you beat 90% of the others.
-export function percentBelow(totals: number[], yours: number): number {
-  const others = totals.length - 1
-  if (others <= 0) return 0
-  const below = totals.filter((t) => t < yours).length
-  return Math.round((below / others) * 100)
+export function percentBelow(others: number[], yours: number): number {
+  if (others.length === 0) return 0
+  const below = others.filter((t) => t < yours).length
+  return Math.round((below / others.length) * 100)
 }

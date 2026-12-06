@@ -11,12 +11,22 @@
 // rounding is redone here, and the total is computed here.
 // The response never contains other students' data. On success it's
 //   { ok: true, total: 82, percentile: 64 }
-// where `percentile` is the % of other submissions below yours, or null while
-// the subject has fewer than 15 submissions.
+// where `percentile` is the % of other submissions below yours (extreme
+// outliers left out), or null while the subject has fewer than 15 submissions.
+//
+// Anti-spam: one row per browser per subject (resubmitting replaces it), and
+// at most 10 saves per IP address per hour (see lib/rate-limit.ts).
 
 import { COMPONENTS, TOTAL_MAX, isValidMark, roundUp } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
-import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
+import {
+  MAX_SUBMITS_PER_HOUR,
+  getClientIp,
+  hashIp,
+  isRateLimited,
+  recordSubmit,
+} from "@/lib/rate-limit"
+import { MIN_SUBMISSIONS, percentBelow, removeOutliers } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
 
@@ -84,7 +94,19 @@ export async function POST(request: Request) {
     return badRequest('Mode must be "breakdown" or "total".')
   }
 
-  // 5. Save it. If this browser already submitted for this subject, replace
+  // 5. Rate limit: refuse if this IP has already saved 10 times this hour.
+  //    (Checked after validation, so typos don't use up the allowance.)
+  const ipHash = hashIp(getClientIp(request))
+  if (await isRateLimited(ipHash)) {
+    return Response.json(
+      {
+        error: `Too many submissions from your network (max ${MAX_SUBMITS_PER_HOUR} per hour). Please try again later.`,
+      },
+      { status: 429 } // 429 = "Too Many Requests"
+    )
+  }
+
+  // 6. Save it. If this browser already submitted for this subject, replace
   //    that row instead of adding a second one (see the unique constraint in
   //    supabase/schema.sql).
   const { error } = await getSupabase().from("submissions").upsert(
@@ -97,6 +119,7 @@ export async function POST(request: Request) {
       endsem,
       total,
       browser_id: browserId,
+      updated_at: new Date().toISOString(), // created_at keeps the first time
     },
     { onConflict: "browser_id,semester,branch,subject" }
   )
@@ -110,13 +133,16 @@ export async function POST(request: Request) {
     )
   }
 
-  // 6. Work out where this total falls among everyone's. The marks are
+  await recordSubmit(ipHash)
+
+  // 7. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.
   let percentile: number | null = null
   try {
-    const totals = await getTotals(sem, branch.slug, subject.slug)
-    if (totals.length >= MIN_SUBMISSIONS) {
-      percentile = percentBelow(totals, total)
+    const others = await getTotals(sem, branch.slug, subject.slug, browserId)
+    // +1 for this student's own submission.
+    if (others.length + 1 >= MIN_SUBMISSIONS) {
+      percentile = percentBelow(removeOutliers(others).kept, total)
     }
   } catch (error) {
     console.error("Failed to compute percentile:", error)
