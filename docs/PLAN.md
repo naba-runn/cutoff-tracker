@@ -157,9 +157,17 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
 
 4A. Actual grades
 - Nullable final_grade (A+, A, B, C, D, E, F).
-- lib/config.ts: RESULTS_OPEN = false. When true, subject pages with an
-  existing entry from this browser show "Results out? Add the grade you
-  got", which updates the same row.
+- Grade entry is controlled by GRADE_ENTRY_SEMESTERS in lib/site-config.ts
+  (isGradeEntryOpen in lib/session.ts), independently of OPEN_SEMESTERS.
+  For a semester in that list, subject pages with an existing entry from
+  this browser show "Results out? Add the grade you got", which updates
+  the same row.
+- /api/submit already rejects a `finalGrade` for semesters not in
+  GRADE_ENTRY_SEMESTERS; 4A adds saving it for the ones that are.
+- Decide in 4A: results usually come out after CURRENT_SESSION has moved
+  on (odd-semester results arrive during the even session), so grade entry
+  must update the row from the session the marks were entered in, and must
+  work even when the semester is no longer in OPEN_SEMESTERS.
 
 4B. Learned cutoffs
 - lib/cutoffs.ts: from (total, final_grade) pairs, for each boundary find
@@ -179,6 +187,30 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
   from reality.
 - "How this works" section explaining the method simply.
 - Tests for lib/prediction.ts.
+
+## Running the site [YOU]
+Nothing is worked out from the date. lib/site-config.ts holds three
+settings; change them, open a PR, and they go live when it's merged and
+deployed. `npm test` checks them, so a typo fails CI.
+
+- CURRENT_SESSION: e.g. "2026-27-odd". New marks are saved under it and
+  stats only count it.
+- OPEN_SEMESTERS: semesters that accept marks. Must match the session
+  type (odd semesters in an odd session, even in an even one).
+- GRADE_ENTRY_SEMESTERS: semesters that accept a final grade (Step 4A).
+  Independent of OPEN_SEMESTERS; usually last session's semesters.
+
+To open or close a semester for marks: add it to or remove it from
+OPEN_SEMESTERS. Closed semesters show "Submissions for this semester
+aren't open right now." and /api/submit rejects them.
+
+To start a new session (e.g. when even semesters begin in January):
+1. CURRENT_SESSION = "2026-27-even" (in July: "2027-28-odd").
+2. OPEN_SEMESTERS = the new session's semesters, e.g. [2, 4, 6, 8].
+3. Optionally put last session's semesters in GRADE_ENTRY_SEMESTERS once
+   results are out.
+Stats then start from zero for the new session; old rows stay in the
+database under their own session. No migration needed.
 
 ## Ongoing [YOU]
 - Every step: new branch → PR → CI green → test the Vercel preview on

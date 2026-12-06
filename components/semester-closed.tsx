@@ -1,5 +1,5 @@
 // Shown instead of the marks form and stats for a semester that isn't
-// running this session (e.g. semester 4 between July and December).
+// open for marks (not in OPEN_SEMESTERS in lib/site-config.ts).
 // Rendered on the server: no JavaScript, so nothing flashes on load.
 
 import {
@@ -9,9 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { semesterOpensIn } from "@/lib/session"
 
-export function SemesterClosed({ sem }: { sem: number }) {
+export function SemesterClosed() {
   return (
     <>
       <Card>
@@ -23,7 +22,7 @@ export function SemesterClosed({ sem }: { sem: number }) {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Submissions open in {semesterOpensIn(sem)}.
+            Submissions for this semester aren&apos;t open right now.
           </p>
         </CardContent>
       </Card>

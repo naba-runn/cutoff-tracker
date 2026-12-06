@@ -1,69 +1,107 @@
-// Works out the academic session a date belongs to, e.g. "2026-27-odd".
-// Students never pick it: every submission is tagged with the session it was
-// made in, so each year's marks are kept separate from the last.
+// The current academic session and which semesters are open, read from the
+// hand-written settings in lib/site-config.ts. No dates are involved.
 //
-//   odd semesters  = July–December    → "2026-27-odd"  (Jul–Dec 2026)
-//   even semesters = January–June     → "2026-27-even" (Jan–Jun 2027)
-//
-// Only semesters running in the current session take submissions:
-// 1, 3, 5, 7 in an odd session; 2, 4, 6, 8 in an even one.
-//
-// Plain functions with no server code, so both the API and the browser use
-// them. Each takes an optional date (default: now) so tests can pick one.
+// Plain functions with no server code, so both the API and the browser use them.
 
-// The college is in India, so use Indian time. Servers (e.g. Vercel) run on
-// UTC, which would still say "31 December" for the first 5½ hours of 1 January.
-const TIME_ZONE = "Asia/Kolkata"
+import {
+  CURRENT_SESSION,
+  GRADE_ENTRY_SEMESTERS,
+  OPEN_SEMESTERS,
+} from "@/lib/site-config"
 
-// The year and month (1–12) of `date` in Indian time.
-function yearAndMonthInIndia(date: Date): { year: number; month: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(date)
-
-  const get = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value)
-
-  return { year: get("year"), month: get("month") }
+// e.g. "2026-27-odd". Every submission is saved under it, and stats only
+// count submissions from it.
+export function getCurrentSession(): string {
+  return CURRENT_SESSION
 }
 
-// Which half of which academic year `date` falls in, e.g. for March 2027:
-// { startYear: 2026, isOdd: false }. The academic year starts in July.
-function sessionParts(date: Date): { startYear: number; isOdd: boolean } {
-  const { year, month } = yearAndMonthInIndia(date)
-  const isOdd = month >= 7
-  return { startYear: isOdd ? year : year - 1, isOdd }
+// Can students enter marks for this semester right now?
+export function isSemesterOpen(sem: number): boolean {
+  return OPEN_SEMESTERS.includes(sem)
 }
 
-// e.g. 2027 → "27", 2100 → "00"
-function lastTwoDigits(year: number): string {
-  return String(year % 100).padStart(2, "0")
+// Can students add their final grade for this semester right now? (Step 4A)
+export function isGradeEntryOpen(sem: number): boolean {
+  return GRADE_ENTRY_SEMESTERS.includes(sem)
 }
 
-// e.g. "2026-27-odd"
-export function getCurrentSession(date: Date = new Date()): string {
-  const { startYear, isOdd } = sessionParts(date)
-  return `${startYear}-${lastTwoDigits(startYear + 1)}-${isOdd ? "odd" : "even"}`
+// A session in readable form: "2026-27-odd" → "2026-27 odd semester".
+export function sessionLabel(session: string): string {
+  const [years, half] = splitSession(session)
+  return `${years} ${half} semester`
 }
 
-// The months the current session covers, for showing on the form,
-// e.g. "Jul–Dec 2026" or "Jan–Jun 2027".
-export function sessionMonths(date: Date = new Date()): string {
-  const { startYear, isOdd } = sessionParts(date)
-  return isOdd ? `Jul–Dec ${startYear}` : `Jan–Jun ${startYear + 1}`
+// "2026-27-odd" → ["2026-27", "odd"]
+function splitSession(session: string): [string, string] {
+  const lastDash = session.lastIndexOf("-")
+  return [session.slice(0, lastDash), session.slice(lastDash + 1)]
 }
 
-// Is this semester running now? Odd semesters in an odd session,
-// even semesters in an even session.
-export function isSemesterOpen(sem: number, date: Date = new Date()): boolean {
-  const semIsOdd = sem % 2 === 1
-  return semIsOdd === sessionParts(date).isOdd
+// ---------------------------------------------------------------------------
+// Checking the settings, so a typo in lib/site-config.ts fails `npm test`
+// (and therefore CI) instead of breaking the live site.
+
+export type SiteConfig = {
+  currentSession: string
+  openSemesters: number[]
+  gradeEntrySemesters: number[]
 }
 
-// The month a semester's session starts, for "Submissions open in <month>":
-// odd semesters start in July, even ones in January.
-export function semesterOpensIn(sem: number): string {
-  return sem % 2 === 1 ? "July" : "January"
+// "2026-27-odd": a 4-digit start year, the next year's last 2 digits,
+// then "odd" or "even".
+const SESSION_PATTERN = /^(\d{4})-(\d{2})-(odd|even)$/
+
+// Returns a list of problems; an empty list means the settings are fine.
+export function checkSiteConfig(config: SiteConfig): string[] {
+  const problems: string[] = []
+
+  const match = SESSION_PATTERN.exec(config.currentSession)
+  if (!match) {
+    problems.push(
+      `CURRENT_SESSION "${config.currentSession}" must look like "2026-27-odd" or "2026-27-even".`
+    )
+  } else {
+    const startYear = Number(match[1])
+    const expectedEnd = String((startYear + 1) % 100).padStart(2, "0")
+    if (match[2] !== expectedEnd) {
+      problems.push(
+        `CURRENT_SESSION "${config.currentSession}": the year after ${startYear} should end in "${expectedEnd}".`
+      )
+    }
+  }
+
+  problems.push(...checkSemesterList("OPEN_SEMESTERS", config.openSemesters))
+  problems.push(
+    ...checkSemesterList("GRADE_ENTRY_SEMESTERS", config.gradeEntrySemesters)
+  )
+
+  // Marks can only be entered for semesters running in this session.
+  // (Grade entry has no such rule: results often come out a session later.)
+  if (match) {
+    const sessionIsOdd = match[3] === "odd"
+    for (const sem of config.openSemesters) {
+      const semIsOdd = sem % 2 === 1
+      if (semIsOdd !== sessionIsOdd) {
+        problems.push(
+          `OPEN_SEMESTERS has semester ${sem}, but "${config.currentSession}" is an ${match[3]} session.`
+        )
+      }
+    }
+  }
+
+  return problems
+}
+
+// Every entry a whole number from 1 to 8, with no repeats.
+function checkSemesterList(name: string, semesters: number[]): string[] {
+  const problems: string[] = []
+  for (const sem of semesters) {
+    if (!Number.isInteger(sem) || sem < 1 || sem > 8) {
+      problems.push(`${name} has ${sem}, but semesters go from 1 to 8.`)
+    }
+  }
+  if (new Set(semesters).size !== semesters.length) {
+    problems.push(`${name} lists a semester more than once.`)
+  }
+  return problems
 }

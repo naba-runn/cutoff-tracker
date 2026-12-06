@@ -15,7 +15,8 @@
 // while the subject has fewer than 15 submissions.
 //
 // Every submission is tagged with the current academic session (e.g.
-// "2026-27-odd", see lib/session.ts); the browser never chooses it.
+// "2026-27-odd", set in lib/site-config.ts); the browser never chooses it.
+// Only semesters in OPEN_SEMESTERS accept marks.
 //
 // Anti-spam: one row per browser per subject per session (resubmitting
 // replaces it), and at most 10 saves per IP address per hour
@@ -39,7 +40,7 @@ import {
 import {
   getCurrentSession,
   isSemesterOpen,
-  semesterOpensIn,
+  isGradeEntryOpen,
 } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
@@ -74,13 +75,16 @@ export async function POST(request: Request) {
   const subject = findSubject(sem, branch, String(body.subject))
   if (subject === null) return badRequest("Unknown subject.")
 
-  // 3. Only semesters running this session take submissions (odd semesters
-  //    July–December, even ones January–June). The form hides itself for
-  //    the others, but the browser can't be trusted, so check again here.
+  // 3. Check what's open (lib/site-config.ts). The page hides the form for
+  //    closed semesters, but the browser can't be trusted, so check here too.
+  //    Grade entry (Step 4A) is controlled separately from marks entry:
+  //    a final grade is refused unless the semester is in
+  //    GRADE_ENTRY_SEMESTERS. Grades aren't saved yet; that comes in 4A.
+  if (body.finalGrade !== undefined && !isGradeEntryOpen(sem)) {
+    return badRequest(`Grade entry for semester ${sem} isn't open right now.`)
+  }
   if (!isSemesterOpen(sem)) {
-    return badRequest(
-      `Submissions for semester ${sem} open in ${semesterOpensIn(sem)}.`
-    )
+    return badRequest(`Submissions for semester ${sem} aren't open right now.`)
   }
 
   // 4. Check the browser ID.
