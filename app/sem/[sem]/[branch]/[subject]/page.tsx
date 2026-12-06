@@ -12,16 +12,11 @@ import {
   getSubjects,
   parseSemester,
 } from "@/lib/subjects"
-import { isSemesterOpen, sessionMonths } from "@/lib/session"
-
-// Rebuild each page at most once an hour (in seconds). The page depends on
-// today's date (is this semester open? which months?), and pre-built pages
-// would otherwise stay as they were on deploy day. Around midnight on 1 Jan
-// and 1 Jul a page can be up to about an hour out of date; that's fine,
-// because /api/submit checks the semester again on every submission.
-export const revalidate = 3600
+import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
 
 // Pre-build every subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
+// Whether a semester is open comes from lib/site-config.ts, which only
+// changes with a deploy, so the pages can be fully static.
 export function generateStaticParams() {
   return SEMESTERS.flatMap((sem) =>
     getBranches(sem).flatMap((branch) =>
@@ -66,16 +61,16 @@ export default async function SubjectPage(
         </p>
       </header>
 
-      {/* Only semesters running this session take submissions. */}
+      {/* Only semesters in OPEN_SEMESTERS (lib/site-config.ts) take marks. */}
       {isSemesterOpen(sem) ? (
         <SubjectPanel
           sem={sem}
           branch={branch.slug}
           subject={subject.slug}
-          months={sessionMonths()}
+          sessionLabel={sessionLabel(getCurrentSession())}
         />
       ) : (
-        <SemesterClosed sem={sem} />
+        <SemesterClosed />
       )}
     </main>
   )

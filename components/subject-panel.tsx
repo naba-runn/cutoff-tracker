@@ -7,8 +7,8 @@
 // It also remembers (in this browser's localStorage) what the student
 // submitted, so coming back to the page shows their entry again.
 //
-// Only used for semesters that are open this session: the page shows
-// <SemesterClosed> instead for the others (see lib/session.ts).
+// Only used for semesters that are open (OPEN_SEMESTERS in
+// lib/site-config.ts): the page shows <SemesterClosed> for the others.
 
 import { useEffect, useState } from "react"
 
@@ -31,14 +31,14 @@ type SubjectPanelProps = {
   sem: number
   branch: string
   subject: string
-  months: string // the current session's months, e.g. "Jul–Dec 2026"
+  sessionLabel: string // the current session, e.g. "2026-27 odd semester"
 }
 
 export function SubjectPanel({
   sem,
   branch,
   subject,
-  months,
+  sessionLabel,
 }: SubjectPanelProps) {
   // Bumped after every submit, which makes <SubjectStats> fetch again.
   const [refreshKey, setRefreshKey] = useState(0)
@@ -73,8 +73,8 @@ export function SubjectPanel({
         <CardHeader>
           <CardTitle>Add your marks</CardTitle>
           <CardDescription>
-            Marks for this semester ({months}). Anonymous. Only totals across
-            all students are ever shown.
+            Marks for {sessionLabel}. Anonymous. Only totals across all students
+            are ever shown.
           </CardDescription>
         </CardHeader>
         <CardContent>

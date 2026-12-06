@@ -15,7 +15,8 @@
 // while the subject has fewer than 15 submissions.
 //
 // Every submission is tagged with the current academic session (e.g.
-// "2026-27-odd", see lib/session.ts); the browser never chooses it.
+// "2026-27-odd", set in lib/site-config.ts); the browser never chooses it.
+// Only semesters in OPEN_SEMESTERS accept marks.
 //
 // Anti-spam: one row per browser per subject per session (resubmitting
 // replaces it), and at most 10 saves per IP address per hour
@@ -36,11 +37,7 @@ import {
   isRateLimited,
   recordSubmit,
 } from "@/lib/rate-limit"
-import {
-  getCurrentSession,
-  isSemesterOpen,
-  semesterOpensIn,
-} from "@/lib/session"
+import { entryClosedReason, getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
@@ -74,14 +71,20 @@ export async function POST(request: Request) {
   const subject = findSubject(sem, branch, String(body.subject))
   if (subject === null) return badRequest("Unknown subject.")
 
-  // 3. Only semesters running this session take submissions (odd semesters
-  //    July–December, even ones January–June). The form hides itself for
-  //    the others, but the browser can't be trusted, so check again here.
-  if (!isSemesterOpen(sem)) {
-    return badRequest(
-      `Submissions for semester ${sem} open in ${semesterOpensIn(sem)}.`
-    )
-  }
+  // 3. Check what's open (lib/site-config.ts). The page hides the form for
+  //    closed semesters, but the browser can't be trusted, so check here too.
+  //    Grade entry (Step 4A) is controlled separately from marks entry:
+  //    marks need OPEN_SEMESTERS, a grade needs GRADE_ENTRY_SEMESTERS, and a
+  //    grade on its own (for an existing entry) ignores OPEN_SEMESTERS.
+  //    A request with neither is treated as marks, and step 5 rejects it.
+  const hasGrade = body.finalGrade !== undefined
+  const hasMarks = body.mode !== undefined || !hasGrade
+  const closed = entryClosedReason(sem, { marks: hasMarks, grade: hasGrade })
+  if (closed !== null) return badRequest(closed)
+
+  // Saving grades comes in Step 4A. (Unreachable while
+  // GRADE_ENTRY_SEMESTERS is empty.)
+  if (!hasMarks) return badRequest("Saving grades isn't available yet.")
 
   // 4. Check the browser ID.
   const browserId = body.browserId

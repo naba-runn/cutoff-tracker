@@ -157,9 +157,23 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
 
 4A. Actual grades
 - Nullable final_grade (A+, A, B, C, D, E, F).
-- lib/config.ts: RESULTS_OPEN = false. When true, subject pages with an
-  existing entry from this browser show "Results out? Add the grade you
-  got", which updates the same row.
+- Grade entry is controlled by GRADE_ENTRY_SEMESTERS in lib/site-config.ts
+  (isGradeEntryOpen in lib/session.ts), independently of OPEN_SEMESTERS.
+  For a semester in that list, subject pages with an existing entry from
+  this browser show "Results out? Add the grade you got", which updates
+  the same row. This must also work when marks are closed for that
+  semester (the page currently shows only <SemesterClosed> then).
+- Grades only ever apply to CURRENT_SESSION: the session isn't switched
+  until grade collection is done (see "Running the site"), so a grade
+  always updates this browser's row in the current session. No
+  cross-session grade path.
+- /api/submit already does the checks (entryClosedReason in
+  lib/session.ts): a request with only a `finalGrade` (no `mode`) is
+  checked against GRADE_ENTRY_SEMESTERS and not OPEN_SEMESTERS; marks are
+  checked against OPEN_SEMESTERS; both together need both. Grade-only
+  requests currently stop with "Saving grades isn't available yet." 4A
+  replaces that with: validate the grade, require an existing row for
+  this browser/session/subject, and update its final_grade.
 
 4B. Learned cutoffs
 - lib/cutoffs.ts: from (total, final_grade) pairs, for each boundary find
@@ -179,6 +193,42 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
   from reality.
 - "How this works" section explaining the method simply.
 - Tests for lib/prediction.ts.
+
+## Running the site [YOU]
+Nothing is worked out from the date. lib/site-config.ts holds three
+settings; change them, open a PR, and they go live when it's merged and
+deployed. `npm test` checks them, so a typo fails CI.
+
+- CURRENT_SESSION: e.g. "2026-27-odd". New marks are saved under it and
+  stats only count it.
+- OPEN_SEMESTERS: semesters that accept marks.
+- GRADE_ENTRY_SEMESTERS: semesters that accept a final grade (Step 4A).
+
+Both lists must match the session type (odd semesters in an odd session,
+even in an even one). They're independent of each other: marks need
+OPEN_SEMESTERS, a grade on its own needs only GRADE_ENTRY_SEMESTERS.
+Grades always go on the current session's entries, which is why the
+session isn't switched until grade collection is done.
+
+To open or close a semester for marks: add it to or remove it from
+OPEN_SEMESTERS. Closed semesters show "Submissions for this semester
+aren't open right now." and /api/submit rejects them.
+
+The routine, each session (example: 2026-27 odd; each step is one PR):
+1. Marks open: CURRENT_SESSION = "2026-27-odd",
+   OPEN_SEMESTERS = [1, 3, 5, 7], GRADE_ENTRY_SEMESTERS = [].
+2. Grades open (results are out): GRADE_ENTRY_SEMESTERS = [1, 3, 5, 7].
+   Close marks too (OPEN_SEMESTERS = []) if you don't want new marks
+   arriving without grades.
+3. Close grades: GRADE_ENTRY_SEMESTERS = [] (and OPEN_SEMESTERS = [] if
+   still open).
+4. Switch session: CURRENT_SESSION = "2026-27-even" (in July:
+   "2027-28-odd"), OPEN_SEMESTERS = [2, 4, 6, 8]. That's step 1 of the
+   next session. Stats start from zero; old rows stay in the database
+   under their own session. No migration needed.
+Until step 4, the next session's semesters can't take marks, so don't
+leave grade collection open longer than needed.
+After step 3: export the submissions table to CSV (see "Ongoing").
 
 ## Ongoing [YOU]
 - Every step: new branch → PR → CI green → test the Vercel preview on
