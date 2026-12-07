@@ -8,20 +8,16 @@
 //                    Used once the stats are unlocked: most visitors came
 //                    to see where they stand.
 //
-// The order is picked ONCE per visit, from the first stats response, and
-// never changes while the page is open, so nothing jumps around under the
-// student's thumb (e.g. when their own submission is the one that unlocks
-// the stats). If the stats fail to load, or take longer than
-// LAYOUT_WAIT_MS, the page goes form-first, which works without stats.
+// The order is picked ONCE per visit, from the stats the server sends with
+// the page, and never changes while the page is open, so nothing jumps
+// around under the student's thumb (e.g. when their own submission is the
+// one that unlocks the stats). If the server couldn't load the stats, the
+// page goes form-first, which works without stats.
 
 export type PanelLayout = "form-first" | "cutoffs-first"
 
-// How long to wait for the first stats response before showing the
-// form-first page anyway (slow mobile data shouldn't hide the form).
-export const LAYOUT_WAIT_MS = 3000
-
 export type FirstStatsResult =
-  { kind: "loaded"; enough: boolean } | { kind: "error" } | { kind: "timeout" }
+  { kind: "loaded"; enough: boolean } | { kind: "error" }
 
 export function chooseLayout(result: FirstStatsResult): PanelLayout {
   return result.kind === "loaded" && result.enough

@@ -1,23 +1,18 @@
 // GET /api/stats?sem=3&branch=cs&subject=data-structures
 //
 // Returns ONLY aggregate statistics for one subject in the CURRENT session
-// (see lib/session.ts), never individual rows.
-//   - fewer than 15 submissions: { enough: false, count, needed: 15 }
-//   - otherwise: { enough: true, count, mean, median, ..., histogram }
-//     based on every valid submission (no outliers are removed).
-//     Under 30 submissions, highest/lowest are rounded to the nearest 5
-//     (see lib/privacy.ts) and `extremesRounded` is true.
-//     Also `prediction`: the likely range of each grade's cutoff, and how
-//     confident that is (see lib/prediction.ts). null for lab subjects:
-//     their cutoffs are fixed (LAB_CUTOFFS), not worked out from marks.
+// (see lib/session.ts), never individual rows. What's in it: see
+// lib/subject-stats.ts.
+//
+// The subject page already gets these with its HTML (rendered on the
+// server). The browser calls this to refresh them after a submit, or when
+// the page couldn't load them. Cached per subject for 60 seconds, and
+// cleared on submit (lib/stats-cache.ts).
 
-import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
-import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
-import { applyPrivacy } from "@/lib/privacy"
 import { isLabSubject } from "@/lib/marks"
-import { bootstrapCutoffs, confidenceLabel } from "@/lib/prediction"
 import { getCurrentSession } from "@/lib/session"
-import { getTotals } from "@/lib/submissions"
+import { getSubjectStats } from "@/lib/stats-cache"
+import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 
 function badRequest(message: string) {
   return Response.json({ error: message }, { status: 400 })
@@ -35,14 +30,15 @@ export async function GET(request: Request) {
   const subject = findSubject(sem, branch, params.get("subject") ?? "")
   if (subject === null) return badRequest("Unknown subject.")
 
-  let totals: number[]
   try {
-    totals = await getTotals(
+    const body = await getSubjectStats(
       getCurrentSession(),
       sem,
       branch.slug,
-      subject.slug
+      subject.slug,
+      isLabSubject(subject.name)
     )
+    return Response.json(body)
   } catch (error) {
     console.error("Failed to load stats:", error)
     return Response.json(
@@ -50,30 +46,4 @@ export async function GET(request: Request) {
       { status: 500 }
     )
   }
-
-  // Not enough data yet: only reveal how many submissions there are.
-  if (totals.length < MIN_SUBMISSIONS) {
-    const body: StatsResponse = {
-      enough: false,
-      count: totals.length,
-      needed: MIN_SUBMISSIONS,
-    }
-    return Response.json(body)
-  }
-
-  const body: StatsResponse = {
-    enough: true,
-    ...applyPrivacy(computeStats(totals)),
-    // Only ranges worked out from everyone's totals: no individual marks.
-    // A fixed seed means the same submissions always give the same ranges,
-    // so they don't jump around on every reload.
-    prediction: isLabSubject(subject.name)
-      ? null
-      : {
-          cutoffs: bootstrapCutoffs(totals, { seed: 1 }),
-          confidence: confidenceLabel(totals.length),
-        },
-  }
-
-  return Response.json(body)
 }
