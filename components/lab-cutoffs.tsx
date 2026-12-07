@@ -11,9 +11,25 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { GradeRow } from "@/components/predicted-cutoffs"
+import { ShareButton } from "@/components/share-button"
+import { YourResult } from "@/components/your-result"
 import { LAB_CUTOFFS, labGrade } from "@/lib/prediction"
 
-export function LabCutoffs({ yourTotal }: { yourTotal: number | null }) {
+type LabCutoffsProps = {
+  yourTotal: number | null // set once this browser has submitted
+  yourPercentile?: number | null // from the student's last submit
+  // Given when this card is the page's main answer: adds a Share button.
+  subjectName?: string
+}
+
+export function LabCutoffs({
+  yourTotal,
+  yourPercentile = null,
+  subjectName,
+}: LabCutoffsProps) {
+  const yourGrade = yourTotal === null ? null : labGrade(yourTotal)
+
   return (
     <Card>
       <CardHeader>
@@ -24,10 +40,13 @@ export function LabCutoffs({ yourTotal }: { yourTotal: number | null }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {/* Your grade first: it's what you came for. */}
-        {yourTotal !== null && (
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-            Your total {yourTotal}: <strong>{labGrade(yourTotal)}</strong>
-          </p>
+        {yourTotal !== null && yourGrade !== null && (
+          <YourResult
+            grade={yourGrade}
+            exact
+            total={yourTotal}
+            percentile={yourPercentile}
+          />
         )}
         <div className="overflow-hidden rounded-lg border">
           <table className="w-full text-sm">
@@ -41,22 +60,24 @@ export function LabCutoffs({ yourTotal }: { yourTotal: number | null }) {
             </thead>
             <tbody className="divide-y">
               {LAB_CUTOFFS.map((c) => (
-                <tr key={c.grade}>
-                  <td className="px-3 py-2 font-medium">{c.grade}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {c.cutoff}
-                  </td>
-                </tr>
+                <GradeRow
+                  key={c.grade}
+                  grade={c.grade}
+                  yours={yourGrade === c.grade}
+                >
+                  <span className="tabular-nums">{c.cutoff}</span>
+                </GradeRow>
               ))}
-              <tr>
-                <td className="px-3 py-2 font-medium">F</td>
-                <td className="px-3 py-2 text-right text-muted-foreground">
-                  below 40
-                </td>
-              </tr>
+              <GradeRow grade="F" yours={yourGrade === "F"}>
+                <span className="text-muted-foreground">below 40</span>
+              </GradeRow>
             </tbody>
           </table>
         </div>
+
+        {subjectName && (
+          <ShareButton subjectName={subjectName} variant="default" />
+        )}
       </CardContent>
     </Card>
   )

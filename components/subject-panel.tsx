@@ -33,6 +33,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import type { Structure } from "@/lib/marks"
+import { gradePhrase } from "@/lib/prediction"
 import {
   LAYOUT_WAIT_MS,
   chooseLayout,
@@ -156,8 +157,20 @@ export function SubjectPanel({
   }
 
   const yourTotal = saved?.savedTotal ?? null
+  const yourPercentile = saved?.percentile ?? null
   const enoughStats =
     stats !== null && "data" in stats && stats.data.enough ? stats.data : null
+
+  // For the form's success message: e.g. "likely A" (theory, once the
+  // stats have a prediction) or "grade A" (labs).
+  function describeGrade(total: number): string | null {
+    if (structure !== "lab" && enoughStats === null) return null
+    return gradePhrase(
+      total,
+      structure === "lab",
+      enoughStats?.prediction ?? null
+    )
+  }
 
   // The marks form. `key` makes React rebuild it once the saved entry has
   // been read, so it starts with those values filled in.
@@ -171,6 +184,7 @@ export function SubjectPanel({
       structure={structure}
       saved={initial.saved}
       onSubmitted={handleSubmitted}
+      describeGrade={describeGrade}
     />
   )
   const formIntro = (
@@ -208,9 +222,14 @@ export function SubjectPanel({
     const editing = saved !== null || initial.saved !== null
     return (
       <>
-        {/* 1. The answer: likely cutoffs (fixed ones for labs) and your grade. */}
+        {/* 1. The answer: your grade (once submitted), the likely cutoffs
+            (fixed ones for labs) with your row marked, and Share. */}
         {structure === "lab" ? (
-          <LabCutoffs yourTotal={yourTotal} />
+          <LabCutoffs
+            yourTotal={yourTotal}
+            yourPercentile={yourPercentile}
+            subjectName={subjectName}
+          />
         ) : (
           enoughStats?.prediction && (
             <Card>
@@ -221,14 +240,17 @@ export function SubjectPanel({
                 <PredictedCutoffs
                   prediction={enoughStats.prediction}
                   yourTotal={yourTotal}
+                  yourPercentile={yourPercentile}
                   showTitle={false}
+                  subjectName={subjectName}
                 />
               </CardContent>
             </Card>
           )
         )}
 
-        {saved && <YourPosition saved={saved} />}
+        {/* (No separate "Your total" card here: the answer card above
+            already shows the total and percentile.) */}
 
         {/* 2. The class stats. */}
         {statsCard}
@@ -245,8 +267,11 @@ export function SubjectPanel({
             {formOpen ? (
               <div id="marks-form">{form}</div>
             ) : (
+              // Outline when editing: a returning student most likely came
+              // to check or share, and Share (above) has the accent colour.
               <Button
                 type="button"
+                variant={editing ? "outline" : "default"}
                 className="h-11 w-full text-base"
                 onClick={openForm}
               >
@@ -270,10 +295,13 @@ export function SubjectPanel({
         <CardContent>{form}</CardContent>
       </Card>
 
-      {saved && <YourPosition saved={saved} />}
+      {/* Labs show the total in their cutoffs card below instead. */}
+      {saved && structure !== "lab" && <YourPosition saved={saved} />}
 
       {/* Labs: fixed cutoffs and the student's exact grade. */}
-      {structure === "lab" && <LabCutoffs yourTotal={yourTotal} />}
+      {structure === "lab" && (
+        <LabCutoffs yourTotal={yourTotal} yourPercentile={yourPercentile} />
+      )}
 
       {statsCard}
     </>

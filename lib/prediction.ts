@@ -180,3 +180,36 @@ export function predictedGradeRange(
     ),
   }
 }
+
+// Every grade, best first (F included), for walking down a cutoff table.
+export const ALL_GRADES: Grade[] = ["A+", "A", "B", "C", "D", "E", "F"]
+
+// A grade range as text: "B" when both ends agree, else "B to A"
+// (worst first, the way students say it).
+export function gradeRangeText(range: { best: Grade; worst: Grade }): string {
+  return range.best === range.worst
+    ? range.best
+    : `${range.worst} to ${range.best}`
+}
+
+// The grades from `best` down to `worst`, e.g. A, B for { best: A, worst: B }:
+// the rows to highlight as "you" in a cutoff table.
+export function gradesBetween(range: { best: Grade; worst: Grade }): Grade[] {
+  const from = ALL_GRADES.indexOf(range.best)
+  const to = ALL_GRADES.indexOf(range.worst)
+  return ALL_GRADES.slice(from, to + 1)
+}
+
+// What a just-saved total means, for the form's success message:
+//   lab:    "grade A"   (fixed cutoffs, so it's exact)
+//   theory: "likely A" or "likely B to A" (from the predicted ranges)
+// null when there's nothing to say yet (theory without a prediction).
+export function gradePhrase(
+  total: number,
+  isLab: boolean,
+  prediction: Prediction | null
+): string | null {
+  if (isLab) return `grade ${labGrade(total)}`
+  if (prediction === null) return null
+  return `likely ${gradeRangeText(predictedGradeRange(total, prediction.cutoffs))}`
+}
