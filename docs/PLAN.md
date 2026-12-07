@@ -120,6 +120,10 @@ Changes:
   (internal 0–60, midsem 0–30, endsem 0–50) since exact limits are
   checked in the API; update the "components add up to total" constraint
   so a lab row (internal + endsem, midsem null) is valid. Update schema.sql.
+- Grades: labs use fixed cutoffs (A+ 90, A 80, B 70, C 60, D 50, E 40),
+  not the class-average rule. Lab pages show a "Grade cutoffs" card (even
+  when marks are closed) and the student's exact grade; /api/stats sends
+  `prediction: null` for labs. LAB_CUTOFFS in lib/prediction.ts.
 - Stats unchanged: totals are always out of 100.
 - Tests: validation for both structures, lab detection, totals for lab rows.
 

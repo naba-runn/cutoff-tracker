@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 
+import { LabCutoffs } from "@/components/lab-cutoffs"
 import { SemesterClosed } from "@/components/semester-closed"
 import { SubjectPanel } from "@/components/subject-panel"
 import { Button } from "@/components/ui/button"
@@ -117,7 +118,13 @@ export default async function SubjectPage(
           sessionLabel={sessionLabel(getCurrentSession())}
         />
       ) : (
-        <SemesterClosed />
+        <>
+          <SemesterClosed />
+          {/* Fixed cutoffs are worth showing even when marks are closed. */}
+          {structureFor(subject.name) === "lab" && (
+            <LabCutoffs yourTotal={null} />
+          )}
+        </>
       )}
     </main>
   )

@@ -37,7 +37,28 @@ export type CutoffRange = { grade: CutoffGrade; low: number; high: number }
 
 export type Confidence = "low" | "medium" | "high"
 
+// Lab subjects don't use the rule above: their cutoffs are fixed, whatever
+// the class scores (as described in rankpredictor.in's GPA calculator notes:
+// "Lab Subjects (always absolute)"). Totals are out of 100 (60 + 40).
+export const LAB_CUTOFFS: Cutoff[] = [
+  { grade: "A+", cutoff: 90 },
+  { grade: "A", cutoff: 80 },
+  { grade: "B", cutoff: 70 },
+  { grade: "C", cutoff: 60 },
+  { grade: "D", cutoff: 50 },
+  { grade: "E", cutoff: 40 },
+]
+
+// A lab total's grade, e.g. 85 → "A", 39 → "F".
+export function labGrade(total: number): Grade {
+  return gradeFor(
+    total,
+    LAB_CUTOFFS.map((c) => c.cutoff)
+  )
+}
+
 // What GET /api/stats sends back (only from MIN_SUBMISSIONS submissions on).
+// Not sent for lab subjects: their cutoffs are fixed (LAB_CUTOFFS).
 export type Prediction = {
   cutoffs: CutoffRange[] // from A+ down to E
   confidence: Confidence

@@ -206,7 +206,10 @@ function StatsView({
         </ul>
       </div>
 
-      <PredictedCutoffs prediction={stats.prediction} yourTotal={yourTotal} />
+      {/* Lab subjects have fixed cutoffs instead (components/lab-cutoffs.tsx). */}
+      {stats.prediction && (
+        <PredictedCutoffs prediction={stats.prediction} yourTotal={yourTotal} />
+      )}
 
       <p className="text-xs text-muted-foreground">
         Based on {stats.count} self-reported submissions; may lean high.
