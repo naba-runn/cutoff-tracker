@@ -40,7 +40,7 @@ export default async function BranchPage(
   const subjects = getSubjects(sem, branch)
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col items-start gap-2">
         <Button
           variant="ghost"
