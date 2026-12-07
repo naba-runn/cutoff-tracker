@@ -21,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import type { Structure } from "@/lib/marks"
 import {
   loadSubmission,
   saveSubmission,
@@ -31,6 +32,7 @@ type SubjectPanelProps = {
   sem: number
   branch: string
   subject: string
+  structure: Structure // theory (20/30/50) or lab (60/40)
   sessionLabel: string // the current session, e.g. "2026-27 odd semester"
 }
 
@@ -38,6 +40,7 @@ export function SubjectPanel({
   sem,
   branch,
   subject,
+  structure,
   sessionLabel,
 }: SubjectPanelProps) {
   // Bumped after every submit, which makes <SubjectStats> fetch again.
@@ -85,6 +88,7 @@ export function SubjectPanel({
             sem={sem}
             branch={branch}
             subject={subject}
+            structure={structure}
             saved={initial.saved}
             onSubmitted={handleSubmitted}
           />

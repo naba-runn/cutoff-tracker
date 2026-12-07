@@ -12,6 +12,7 @@ import {
   getSubjects,
   parseSemester,
 } from "@/lib/subjects"
+import { structureFor } from "@/lib/marks"
 import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
 
 // Pre-build every subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
@@ -67,6 +68,7 @@ export default async function SubjectPage(
           sem={sem}
           branch={branch.slug}
           subject={subject.slug}
+          structure={structureFor(subject.name)}
           sessionLabel={sessionLabel(getCurrentSession())}
         />
       ) : (
