@@ -10,7 +10,7 @@ import { SEMESTERS, getBranches } from "@/lib/subjects"
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-svh max-w-2xl flex-col gap-6 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Cutoff Tracker</h1>
         <p className="text-sm text-muted-foreground">

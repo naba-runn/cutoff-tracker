@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
+import { SiteFooter } from "@/components/site-footer"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 
@@ -27,8 +28,13 @@ export default function RootLayout({
         geist.variable
       )}
     >
-      <body>
-        <ThemeProvider>{children}</ThemeProvider>
+      {/* A column as tall as the screen: each page's <main> grows to fill
+          it (flex-1), which keeps the footer at the bottom on short pages. */}
+      <body className="flex min-h-svh flex-col">
+        <ThemeProvider>
+          {children}
+          <SiteFooter />
+        </ThemeProvider>
       </body>
     </html>
   )
