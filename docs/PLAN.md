@@ -167,6 +167,28 @@ mean and sd = the class's mean and population standard deviation of totals.
 2C [YOU] Submit own marks, get 3–4 friends to submit, post in section
 groups one subject at a time, watch production data for a few days.
 
+2D. Elective options: one page per option (before 2C's sharing push)
+Each flexible-core / program-elective / minor option is a different class
+with different marks and cutoffs, so each gets its own subject page.
+- Data: data/electives/2024-batch.json (sem 5–8, 2024 batch),
+  data/electives/2025-26.json (sem 3–4, 2025 batch; no slots there yet),
+  data/electives/fixes.json (hand fixes: cut-off names, MechX slots).
+  data/subjects.json stays the source for core subjects; core slugs never
+  change.
+- lib/electives.ts merges them (tests in lib/electives.test.ts):
+  flexible-core slot N → that slot's options (A1/B1 → 1, A2/B2 → 2, ...);
+  all PE / minor slots in a semester → one list of the branch's program
+  electives + minor courses (same list on sem 6 and 7, MechX sem 8), each
+  course once; options take the slot's credits; open electives are removed
+  (pass-only, no cutoffs); slots with no data (CS, AIML, IT/CCE electives)
+  stay as placeholders. IT/CCE lists come from Reddit → "unofficial" note.
+- Subject list groups options under "Flexible Core 1: pick yours" etc.
+  (flexible cores open, elective/minor groups collapsed), with course codes.
+- Only core pages are prerendered; option pages render on first visit.
+- Removed placeholder URLs redirect to the branch subject list.
+- [YOU] Run supabase/one-off/2026-12-remove-elective-slot-submissions.sql
+  on dev, then prod (count first, then delete).
+
 ## Step 3 — Polish
 
 3A. Replace the template README: the problem, a Mermaid architecture

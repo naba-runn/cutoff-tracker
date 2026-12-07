@@ -1,0 +1,41 @@
+{
+  "notes": [
+    "Hand-written corrections applied on top of 2024-batch.json and 2025-26.json by lib/electives.ts.",
+    "names: course names that were cut off or messy in the source. Match by course code, or by the old name when there is no code.",
+    "extra_slots: subjects.json entries that are flexible-core slots but don't say 'Flexible Core' in their name."
+  ],
+  "names": [
+    {
+      "programme": "Chem",
+      "code": "CHE 3222",
+      "name": "Computer-Aided Simulations in Chemical Process Plants (B1)"
+    },
+    {
+      "programme": "Chem",
+      "code": "CHE 3224",
+      "name": "Artificial Intelligence and Machine Learning in Chemical Engineering (B2)"
+    },
+    {
+      "programme": "Civil",
+      "code": "CIE 3222",
+      "name": "Contemporary Construction Practices and Sustainability (B2)"
+    },
+    {
+      "programme": "CCE",
+      "old_name": "Cloud Computing (follows Foundations of IoT)",
+      "name": "Cloud Computing"
+    }
+  ],
+  "extra_slots": [
+    {
+      "key": "5-MechX",
+      "name": "Manufacturing Technology / Foundations of EV and Hybrid Vehicles",
+      "flexible_core": 1
+    },
+    {
+      "key": "6-MechX",
+      "name": "Automobile Engineering / Automotive Mechanics for Electric Vehicles",
+      "flexible_core": 2
+    }
+  ]
+}

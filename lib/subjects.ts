@@ -1,8 +1,25 @@
 // Everything the app knows about semesters, branches and subjects comes from
-// data/subjects.json. Pages should use these helpers instead of reading the
-// JSON directly, so URL rules (slugs, casing) live in one place.
+// data/subjects.json (core subjects) plus data/electives/ (the real options
+// behind slots like "Flexible Core - 1"; merged in by lib/electives.ts).
+// Pages should use these helpers instead of reading the JSON directly, so
+// URL rules (slugs, casing) live in one place.
 
+import electives2024Batch from "@/data/electives/2024-batch.json"
+import electives2025to26 from "@/data/electives/2025-26.json"
+import fixesData from "@/data/electives/fixes.json"
 import subjectsData from "@/data/subjects.json"
+import {
+  type Fixes,
+  type MergeResult,
+  type MergedSubject,
+  type Programme,
+  type SubjectGroup,
+  mergeSubjects,
+} from "@/lib/electives"
+import { slugify } from "@/lib/slug"
+
+export { slugify }
+export type { SubjectGroup }
 
 // Shape of the JSON: { "3-CS": { "Data Structures": 4, ... }, ... }
 const data: Record<string, Record<string, number>> = subjectsData
@@ -15,20 +32,19 @@ export type Branch = {
   label: string // shown to students, e.g. "CS · Physics cycle"
 }
 
-export type Subject = {
-  name: string // e.g. "Signals & Systems"
-  slug: string // e.g. "signals-and-systems"
-  credits: number
-}
+// name, slug, credits; options also have code, group and unofficial.
+// e.g. { name: "Signals & Systems", slug: "signals-and-systems", credits: 4 }
+export type Subject = MergedSubject
 
-// Turns a subject name into a readable URL piece:
-// "Engineering Mathematics – III" → "engineering-mathematics-iii"
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-") // anything that isn't a letter/number → "-"
-    .replace(/^-+|-+$/g, "") // trim dashes at the start and end
+// Which option lists apply: semesters 3–4 are the 2025 batch (2025-26
+// handbook), semesters 5–8 the 2024 batch.
+const programmes2024Batch = electives2024Batch.programmes as Programme[]
+const programmes2025to26 = electives2025to26.programmes as Programme[]
+const fixes: Fixes = fixesData
+
+function programmeFor(sem: number, code: string): Programme | undefined {
+  const list = sem <= 4 ? programmes2025to26 : programmes2024Batch
+  return list.find((p) => p.code === code)
 }
 
 // Semesters 1 and 2 are split into physics/chemistry cycles rather than
@@ -64,13 +80,44 @@ export function findBranch(sem: number, branchSlug: string): Branch | null {
   return getBranches(sem).find((b) => b.slug === branchSlug) ?? null
 }
 
+// Merging is cheap, but pages ask for the same list many times, so keep
+// each result once it has been worked out.
+const merged = new Map<string, MergeResult>()
+
+function mergedFor(sem: number, branch: Branch): MergeResult {
+  const key = `${sem}-${branch.code}`
+  let result = merged.get(key)
+  if (!result) {
+    result = mergeSubjects(
+      sem,
+      branch.code,
+      data[key] ?? {},
+      programmeFor(sem, branch.code),
+      fixes
+    )
+    merged.set(key, result)
+  }
+  return result
+}
+
 export function getSubjects(sem: number, branch: Branch): Subject[] {
-  const subjects = data[`${sem}-${branch.code}`] ?? {}
-  return Object.entries(subjects).map(([name, credits]) => ({
-    name: name.trim(),
-    slug: slugify(name),
-    credits,
-  }))
+  return mergedFor(sem, branch).subjects
+}
+
+// Core subjects only (no elective options): these pages are built ahead of
+// time; option pages are rendered on their first visit.
+export function getCoreSubjects(sem: number, branch: Branch): Subject[] {
+  return getSubjects(sem, branch).filter((s) => s.group === undefined)
+}
+
+// True for the old URL of a slot that has been replaced by its options, or
+// of an open elective (not tracked). Those URLs redirect to the branch page.
+export function isRemovedSubject(
+  sem: number,
+  branch: Branch,
+  subjectSlug: string
+): boolean {
+  return mergedFor(sem, branch).removedSlugs.includes(subjectSlug)
 }
 
 export function findSubject(
