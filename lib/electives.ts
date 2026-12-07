@@ -45,6 +45,11 @@ export type Fixes = {
   }[]
   // subjects.json entries that are flexible-core slots without saying so.
   extra_slots: { key: string; name: string; flexible_core: number }[]
+  // Minor headings, keyed by the group name in the source, so the same
+  // minor is spelled the same everywhere.
+  minor_headings: Record<string, string>
+  // Courses in the source lists that should not get a page.
+  remove_courses: { programme: string; code: string }[]
 }
 
 // ---- What this file produces ----
@@ -136,6 +141,16 @@ function removeSlotLabel(name: string): string {
     .trim()
 }
 
+function isRemovedCourse(
+  programme: string,
+  course: Course,
+  fixes: Fixes
+): boolean {
+  return fixes.remove_courses.some(
+    (r) => r.programme === programme && r.code === course.code
+  )
+}
+
 function applyNameFix(programme: string, course: Course, fixes: Fixes): string {
   const fix = fixes.names.find(
     (f) =>
@@ -172,6 +187,7 @@ function flexibleCoreOptions(
   for (const list of programme.option_lists) {
     if (list.kind !== "flexible_core") continue
     for (const course of list.courses) {
+      if (isRemovedCourse(programme.code, course, fixes)) continue
       const fixedName = applyNameFix(programme.code, course, fixes)
       if (flexibleCoreNumber(fixedName, course.code, list.group) !== slotNumber)
         continue
@@ -233,11 +249,12 @@ function electiveOptions(programme: Programme, fixes: Fixes): Option[] {
   for (const list of [...minors, ...others]) {
     const title =
       list.kind === "minor_specialization"
-        ? `${tidyGroupName(list.group)} minor: pick yours`
+        ? `${fixes.minor_headings[list.group] ?? tidyGroupName(list.group)} minor: pick yours`
         : /coursera/i.test(list.group)
           ? "Program electives via Coursera: pick yours"
           : "Program electives: pick yours"
     for (const course of list.courses) {
+      if (isRemovedCourse(programme.code, course, fixes)) continue
       options.push({
         code: course.code,
         name: removeSlotLabel(applyNameFix(programme.code, course, fixes)),

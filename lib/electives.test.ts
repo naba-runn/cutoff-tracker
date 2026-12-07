@@ -42,7 +42,12 @@ function slugs(sem: number, branchSlug: string) {
   return page(sem, branchSlug).map((s) => s.slug)
 }
 
-const noFixes: Fixes = { names: [], extra_slots: [] }
+const noFixes: Fixes = {
+  names: [],
+  extra_slots: [],
+  minor_headings: {},
+  remove_courses: [],
+}
 
 describe("flexible-core slots are replaced by their options", () => {
   it("sem 5 IT: one page per Flexible Core 1 option", () => {
@@ -51,7 +56,6 @@ describe("flexible-core slots are replaced by their options", () => {
       "data-structures-for-databases",
       "software-project-management",
       "web-technologies",
-      "theoretical-foundations-of-computer-science",
     ])
     expect(options[0].code).toBe("ICT 3124")
     expect(options[0].group?.title).toBe("Flexible Core 1: pick yours")
@@ -294,6 +298,34 @@ describe("open electives", () => {
 })
 
 describe("fixes and notes", () => {
+  it("leaves out courses listed in remove_courses", () => {
+    expect(slugs(5, "it")).not.toContain(
+      "theoretical-foundations-of-computer-science"
+    )
+    expect(slugs(6, "it")).not.toContain("compiler-construction")
+    expect(
+      page(6, "it")
+        .filter((s) => s.group)
+        .map((s) => s.code)
+    ).toEqual(["ICT 3222", "ICT 3223", "ICT 3230"])
+  })
+
+  it("spells each minor heading one way everywhere", () => {
+    const headings = allPages.flatMap(({ subjects }) =>
+      subjects.flatMap((s) => (s.group ? [s.group.title] : []))
+    )
+    expect(headings).toContain(
+      "Multimodal Intelligent Systems minor: pick yours"
+    )
+    expect(headings).toContain("Fintech minor: pick yours")
+    expect(headings).not.toContain(
+      "Multimodal Intelligent System minor: pick yours"
+    )
+    expect(
+      headings.some((h) => /fin ?tech/i.test(h) && !h.startsWith("Fintech "))
+    ).toBe(false)
+  })
+
   it("uses the full names from fixes.json", () => {
     expect(page(6, "chem").map((s) => s.name)).toContain(
       "Computer-Aided Simulations in Chemical Process Plants"
