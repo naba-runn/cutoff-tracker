@@ -309,6 +309,9 @@ export function MarksForm({
     }
 
     setStatus({ kind: "sending" })
+    // Whether the server answered. The catch below runs for any error, and
+    // "couldn't reach the server" is only true if it didn't answer.
+    let serverAnswered = false
     try {
       const response = await fetch("/api/submit", {
         method: "POST",
@@ -323,6 +326,7 @@ export function MarksForm({
           turnstileToken,
         }),
       })
+      serverAnswered = true
 
       if (response.ok) {
         const result: SubmitResponse = await response.json()
@@ -349,12 +353,17 @@ export function MarksForm({
           message: data?.error ?? "Something went wrong. Please try again.",
         })
       }
-    } catch {
-      // fetch() itself failed: usually no internet connection.
+    } catch (error) {
+      // Logged so the real cause shows in the browser console.
+      console.error("Submitting marks failed:", error)
       setStatus({
         kind: "error",
-        message:
-          "Couldn't reach the server. Check your connection and try again.",
+        message: serverAnswered
+          ? // The server replied, but showing the result went wrong. The
+            // entry may well be saved: reloading shows the saved form.
+            "Something went wrong showing your result. Reload the page to check your entry."
+          : // fetch() itself failed: usually no internet connection.
+            "Couldn't reach the server. Check your connection and try again.",
       })
     } finally {
       // The token has been used up either way: get a fresh one for next time.
