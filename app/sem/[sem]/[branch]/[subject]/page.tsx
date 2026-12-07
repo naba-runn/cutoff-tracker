@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
 import { SemesterClosed } from "@/components/semester-closed"
 import { SubjectPanel } from "@/components/subject-panel"
@@ -10,19 +10,23 @@ import {
   findBranch,
   findSubject,
   getBranches,
-  getSubjects,
+  getCoreSubjects,
+  isRemovedSubject,
   parseSemester,
 } from "@/lib/subjects"
 import { structureFor } from "@/lib/marks"
 import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
 
-// Pre-build every subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
+// Pre-build every core subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
 // Whether a semester is open comes from lib/site-config.ts, which only
 // changes with a deploy, so the pages can be fully static.
+// Elective options (about 1,350 pages, e.g. /sem/6/aero/applied-aerodynamics)
+// are left out to keep builds fast: Next.js renders each one on its first
+// visit and keeps it (dynamicParams is true by default).
 export function generateStaticParams() {
   return SEMESTERS.flatMap((sem) =>
     getBranches(sem).flatMap((branch) =>
-      getSubjects(sem, branch).map((subject) => ({
+      getCoreSubjects(sem, branch).map((subject) => ({
         sem: String(sem),
         branch: branch.slug,
         subject: subject.slug,
@@ -66,7 +70,15 @@ export default async function SubjectPage(
   if (branch === null) notFound()
 
   const subject = findSubject(sem, branch, params.subject)
-  if (subject === null) notFound()
+  if (subject === null) {
+    // Old links to a slot that is now split into options (e.g.
+    // "flexible-core-1-a1-b1-c1-d1"), or to an open elective, go to the
+    // subject list so students can pick their option.
+    if (isRemovedSubject(sem, branch, params.subject)) {
+      redirect(`/sem/${sem}/${branch.slug}`)
+    }
+    notFound()
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
@@ -81,9 +93,16 @@ export default async function SubjectPage(
         </Button>
         <h1 className="text-2xl font-semibold">{subject.name}</h1>
         <p className="text-sm text-muted-foreground">
-          Semester {sem} · {branch.label} · {subject.credits}{" "}
-          {subject.credits === 1 ? "credit" : "credits"}
+          Semester {sem} · {branch.label} ·{" "}
+          {subject.code ? `${subject.code} · ` : ""}
+          {subject.credits} {subject.credits === 1 ? "credit" : "credits"}
         </p>
+        {subject.unofficial && (
+          <p className="text-xs text-muted-foreground">
+            Unofficial list: this option comes from student posts, not an
+            official document, so it may be incomplete or out of date.
+          </p>
+        )}
       </header>
 
       {/* Only semesters in OPEN_SEMESTERS (lib/site-config.ts) take marks. */}
