@@ -51,6 +51,7 @@ import {
   type Structure,
 } from "@/lib/marks"
 import { Bubble } from "@/components/omr"
+import { fetchWithRetry } from "@/lib/fetch-retry"
 import type { SavedSubmission } from "@/lib/saved-submission"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 import {
@@ -309,8 +310,12 @@ export function MarksForm({
     }
 
     setStatus({ kind: "sending" })
+    // Whether the server answered. The catch below runs for any error, and
+    // "couldn't reach the server" is only true if it didn't answer.
+    let serverAnswered = false
     try {
-      const response = await fetch("/api/submit", {
+      // Tried twice if the connection drops (lib/fetch-retry.ts).
+      const response = await fetchWithRetry("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -323,6 +328,7 @@ export function MarksForm({
           turnstileToken,
         }),
       })
+      serverAnswered = true
 
       if (response.ok) {
         const result: SubmitResponse = await response.json()
@@ -349,12 +355,18 @@ export function MarksForm({
           message: data?.error ?? "Something went wrong. Please try again.",
         })
       }
-    } catch {
-      // fetch() itself failed: usually no internet connection.
+    } catch (error) {
+      // Logged so the real cause shows in the browser console.
+      console.error("Submitting marks failed:", error)
       setStatus({
         kind: "error",
-        message:
-          "Couldn't reach the server. Check your connection and try again.",
+        message: serverAnswered
+          ? // The server replied, but showing the result went wrong. The
+            // entry may well be saved: reloading shows the saved form.
+            "Something went wrong showing your result. Reload the page to check your entry."
+          : // Both tries failed to reach the server: usually no
+            // connection, sometimes an ad blocker or VPN.
+            "Couldn't send your marks. If you use an ad blocker or VPN, pause it for this site and try again. Otherwise, check your connection.",
       })
     } finally {
       // The token has been used up either way: get a fresh one for next time.
