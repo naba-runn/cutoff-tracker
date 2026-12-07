@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Archivo, Archivo_Narrow } from "next/font/google"
 
 import "./globals.css"
 import { SiteFooter } from "@/components/site-footer"
@@ -7,11 +7,15 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { siteUrl } from "@/lib/site-url"
 import { cn } from "@/lib/utils"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+// Archivo: a plain, sturdy grotesk, like the type printed on an answer
+// sheet. The narrow cut is for the small labels inside boxes ("SEMESTER").
+// Both are downloaded at build time and served from this site.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-sans" })
 
-const fontMono = Geist_Mono({
+const archivoNarrow = Archivo_Narrow({
   subsets: ["latin"],
-  variable: "--font-mono",
+  weight: ["600", "700"],
+  variable: "--font-label",
 })
 
 // Defaults for every page. A page can set its own title: it's shown as
@@ -39,17 +43,21 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn(
         "antialiased",
-        fontMono.variable,
         "font-sans",
-        geist.variable
+        archivo.variable,
+        archivoNarrow.variable
       )}
     >
-      {/* A column as tall as the screen: each page's <main> grows to fill
-          it (flex-1), which keeps the footer at the bottom on short pages. */}
-      <body className="flex min-h-svh flex-col">
+      <body>
         <ThemeProvider>
-          {children}
-          <SiteFooter />
+          {/* The sheet: one column with timing marks down its edge
+              (.sheet in globals.css), as tall as the screen. Each page's
+              <main> grows to fill it (flex-1), which keeps the footer at
+              the bottom on short pages. */}
+          <div className="sheet flex min-h-svh flex-col">
+            {children}
+            <SiteFooter />
+          </div>
         </ThemeProvider>
       </body>
     </html>
