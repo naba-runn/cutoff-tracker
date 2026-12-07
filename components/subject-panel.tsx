@@ -4,13 +4,14 @@
 // It lives in one component because the two talk to each other: after a
 // student submits, the stats reload and show where their total falls.
 //
-// It also loads the stats (GET /api/stats) and uses the first response to
+// The stats come with the page (rendered on the server, `initialStats`) and
 // pick the page's order (lib/panel-layout.ts):
 //   - under 15 submissions: the form leads, the stats card follows.
 //   - 15 or more: the likely cutoffs (and your grade) lead, then the class
 //     stats, and the form is folded into an "Add your marks" card at the end.
 // The order is picked once per visit and never changes while the page is
-// open.
+// open. The stats are fetched again (GET /api/stats) only after a submit,
+// on "Try again", or if the server couldn't load them.
 //
 // It also remembers (in this browser's localStorage) what the student
 // submitted, so coming back to the page shows their entry again.
@@ -34,11 +35,7 @@ import {
 } from "@/components/ui/card"
 import type { Structure } from "@/lib/marks"
 import { gradePhrase } from "@/lib/prediction"
-import {
-  LAYOUT_WAIT_MS,
-  chooseLayout,
-  type PanelLayout,
-} from "@/lib/panel-layout"
+import { chooseLayout } from "@/lib/panel-layout"
 import {
   loadSubmission,
   saveSubmission,
@@ -53,6 +50,9 @@ type SubjectPanelProps = {
   subjectName: string // e.g. "Data Structures"
   structure: Structure // theory (20/30/50) or lab (60/40)
   sessionLabel: string // the current session, e.g. "2026-27 odd semester"
+  // The stats as the server loaded them with the page, or null if it
+  // couldn't (then the browser asks /api/stats itself).
+  initialStats: StatsResponse | null
 }
 
 export function SubjectPanel({
@@ -62,9 +62,12 @@ export function SubjectPanel({
   subjectName,
   structure,
   sessionLabel,
+  initialStats,
 }: SubjectPanelProps) {
-  // Bumped after every submit, which makes <SubjectStats> fetch again.
-  const [refreshKey, setRefreshKey] = useState(0)
+  // Bumped after every submit (and on "Try again"), which fetches the stats
+  // again. Starts at 1, so it fetches once straight away, only when the
+  // server couldn't send stats with the page.
+  const [refreshKey, setRefreshKey] = useState(initialStats === null ? 1 : 0)
 
   // This student's entry for this subject (null if they haven't submitted).
   const [saved, setSaved] = useState<SavedSubmission | null>(null)
@@ -77,18 +80,29 @@ export function SubjectPanel({
     saved: SavedSubmission | null
   }>({ loaded: false, saved: null })
 
-  // The stats, reloaded after every submit (and on "Try again").
-  const [stats, setStats] = useState<LoadedStats>(null)
+  // The stats: the server's to start with, then reloaded after every submit.
+  const [stats, setStats] = useState<LoadedStats>(
+    initialStats === null ? null : { data: initialStats }
+  )
 
-  // The page's order: null until the first stats response (or the wait runs
-  // out), then fixed for the rest of the visit.
-  const [layout, setLayout] = useState<PanelLayout | null>(null)
+  // The page's order, picked from the server's stats and fixed for the rest
+  // of the visit. Worked out from props alone, so the server and the
+  // browser agree on it.
+  const [layout] = useState(() =>
+    chooseLayout(
+      initialStats === null
+        ? { kind: "error" }
+        : { kind: "loaded", enough: initialStats.enough }
+    )
+  )
 
   // In the cutoffs-first order the form starts folded away. Once opened it
   // stays open, so a success message is never hidden.
   const [formOpen, setFormOpen] = useState(false)
 
   useEffect(() => {
+    if (refreshKey === 0) return // the server's stats are still current
+
     // If the component re-renders before this request finishes, ignore its
     // result so an old response can't overwrite a newer one.
     let ignore = false
@@ -100,33 +114,16 @@ export function SubjectPanel({
         return response.json()
       })
       .then((data: StatsResponse) => {
-        if (ignore) return
-        setStats({ data })
-        // Only the first answer picks the order (`current ??`).
-        setLayout(
-          (current) =>
-            current ?? chooseLayout({ kind: "loaded", enough: data.enough })
-        )
+        if (!ignore) setStats({ data })
       })
       .catch(() => {
-        if (ignore) return
-        setStats({ error: true })
-        setLayout((current) => current ?? chooseLayout({ kind: "error" }))
+        if (!ignore) setStats({ error: true })
       })
 
     return () => {
       ignore = true
     }
   }, [sem, branch, subject, refreshKey])
-
-  // Slow connection: after LAYOUT_WAIT_MS, show the form-first page anyway
-  // (the stats card keeps waiting for its numbers).
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLayout((current) => current ?? chooseLayout({ kind: "timeout" }))
-    }, LAYOUT_WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [])
 
   useEffect(() => {
     const stored = loadSubmission(sem, branch, subject)
@@ -212,11 +209,6 @@ export function SubjectPanel({
       </CardContent>
     </Card>
   )
-
-  // Waiting for the first stats response (at most LAYOUT_WAIT_MS).
-  if (layout === null) {
-    return <PanelSkeleton />
-  }
 
   if (layout === "cutoffs-first") {
     const editing = saved !== null || initial.saved !== null
@@ -305,23 +297,6 @@ export function SubjectPanel({
 
       {statsCard}
     </>
-  )
-}
-
-// A quiet placeholder while the first stats response is on its way, about
-// the height of the form card, so the page doesn't start out empty.
-function PanelSkeleton() {
-  return (
-    <Card aria-busy="true" aria-label="Loading">
-      <CardContent className="flex flex-col gap-4">
-        <div className="h-5 w-1/3 rounded bg-muted motion-safe:animate-pulse" />
-        <div className="h-4 w-2/3 rounded bg-muted motion-safe:animate-pulse" />
-        <div className="h-10 rounded-lg bg-muted motion-safe:animate-pulse" />
-        <div className="h-11 rounded-lg bg-muted motion-safe:animate-pulse" />
-        <div className="h-11 rounded-lg bg-muted motion-safe:animate-pulse" />
-        <div className="h-11 rounded-lg bg-muted motion-safe:animate-pulse" />
-      </CardContent>
-    </Card>
   )
 }
 

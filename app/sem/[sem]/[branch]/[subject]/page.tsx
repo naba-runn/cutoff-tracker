@@ -14,13 +14,21 @@ import {
   isRemovedSubject,
   parseSemester,
 } from "@/lib/subjects"
-import { structureFor } from "@/lib/marks"
+import { isLabSubject, structureFor } from "@/lib/marks"
 import { pickerHref } from "@/lib/picker"
 import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
+import type { StatsResponse } from "@/lib/stats"
+import { getSubjectStats } from "@/lib/stats-cache"
+
+// The page includes the subject's stats, so it's rebuilt at most every 60
+// seconds (in the background: visitors get the last copy straight away), and
+// straight after a submit for this subject (revalidateTag in
+// app/api/submit/route.ts). Must be a plain number for Next.js to read it.
+export const revalidate = 60
 
 // Pre-build every core subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
 // Whether a semester is open comes from lib/site-config.ts, which only
-// changes with a deploy, so the pages can be fully static.
+// changes with a deploy; the stats in the page refresh as described above.
 // Elective options (about 1,350 pages, e.g. /sem/6/aero/applied-aerodynamics)
 // are left out to keep builds fast: Next.js renders each one on its first
 // visit and keeps it (dynamicParams is true by default).
@@ -107,6 +115,7 @@ export default async function SubjectPage(
       {/* Only semesters in OPEN_SEMESTERS (lib/site-config.ts) take marks. */}
       {isSemesterOpen(sem) ? (
         <SubjectPanel
+          initialStats={await loadStats(sem, branch.slug, subject)}
           sem={sem}
           branch={branch.slug}
           subject={subject.slug}
@@ -125,4 +134,40 @@ export default async function SubjectPage(
       )}
     </main>
   )
+}
+
+// The subject's stats, or null when the page should go without them (the
+// page still works: the browser then asks /api/stats itself):
+//   - during `next build`: builds (and CI, which has no real database)
+//     never touch the database. The first visits after a deploy get the
+//     stats from the browser, then the page is rebuilt with them within a
+//     minute (`revalidate` above).
+//   - if the database is down, or slower than STATS_TIMEOUT_MS.
+const STATS_TIMEOUT_MS = 3000
+
+async function loadStats(
+  sem: number,
+  branch: string,
+  subject: { slug: string; name: string }
+): Promise<StatsResponse | null> {
+  if (process.env.NEXT_PHASE === "phase-production-build") return null
+
+  const timeout = new Promise<null>((resolve) =>
+    setTimeout(() => resolve(null), STATS_TIMEOUT_MS)
+  )
+  try {
+    return await Promise.race([
+      getSubjectStats(
+        getCurrentSession(),
+        sem,
+        branch,
+        subject.slug,
+        isLabSubject(subject.name)
+      ),
+      timeout,
+    ])
+  } catch (error) {
+    console.error("Failed to load stats for the page:", error)
+    return null
+  }
 }
