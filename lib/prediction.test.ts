@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest"
 
 import {
   bootstrapCutoffs,
+  gradePhrase,
+  gradeRangeText,
+  gradesBetween,
   confidenceLabel,
   cutoffs,
   LAB_CUTOFFS,
@@ -223,5 +226,49 @@ describe("predictedGradeRange", () => {
     })
     expect(predictedGradeRange(37, ranges)).toEqual({ best: "E", worst: "F" })
     expect(predictedGradeRange(10, ranges)).toEqual({ best: "F", worst: "F" })
+  })
+})
+
+describe("gradeRangeText", () => {
+  it("shows one grade when both ends agree", () => {
+    expect(gradeRangeText({ best: "B", worst: "B" })).toBe("B")
+  })
+  it("shows worst to best otherwise", () => {
+    expect(gradeRangeText({ best: "A", worst: "B" })).toBe("B to A")
+  })
+})
+
+describe("gradesBetween", () => {
+  it("lists the grades from best down to worst", () => {
+    expect(gradesBetween({ best: "A", worst: "C" })).toEqual(["A", "B", "C"])
+    expect(gradesBetween({ best: "F", worst: "F" })).toEqual(["F"])
+  })
+})
+
+describe("gradePhrase", () => {
+  const prediction = {
+    confidence: "medium" as const,
+    cutoffs: [
+      { grade: "A+", low: 87, high: 90 },
+      { grade: "A", low: 75, high: 82 },
+      { grade: "B", low: 64, high: 69 },
+      { grade: "C", low: 51, high: 57 },
+      { grade: "D", low: 43, high: 46 },
+      { grade: "E", low: 35, high: 35 },
+    ] as CutoffRange[],
+  }
+
+  it("gives a lab's exact grade from the fixed cutoffs", () => {
+    expect(gradePhrase(83, true, null)).toBe("grade A")
+    expect(gradePhrase(39, true, null)).toBe("grade F")
+  })
+
+  it("gives a theory subject's likely grade (or range)", () => {
+    expect(gradePhrase(71, false, prediction)).toBe("likely B")
+    expect(gradePhrase(78, false, prediction)).toBe("likely B to A")
+  })
+
+  it("has nothing to say for theory without a prediction", () => {
+    expect(gradePhrase(71, false, null)).toBeNull()
   })
 })

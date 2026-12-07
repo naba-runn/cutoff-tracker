@@ -103,7 +103,15 @@ type Status =
   | { kind: "idle" }
   | { kind: "sending" }
   // count: the subject's submissions now, yours included (null if unknown)
-  | { kind: "success"; wasUpdate: boolean; count: number | null }
+  // count: the subject's submissions now, yours included (null if unknown)
+  // total: the total the server saved; grade: e.g. "likely A" (or null)
+  | {
+      kind: "success"
+      wasUpdate: boolean
+      count: number | null
+      total: number
+      grade: string | null
+    }
   | { kind: "error"; message: string }
 
 // What POST /api/submit sends back after saving.
@@ -121,6 +129,10 @@ type MarksFormProps = {
   structure: Structure // theory or lab: decides which boxes to show
   saved: SavedSubmission | null // what this browser submitted before, if anything
   onSubmitted: (saved: SavedSubmission) => void
+  // What a saved total means right now, e.g. "likely A" or "grade A" (null
+  // when the stats can't say yet). Shown in the success message, so the
+  // answer appears where the student is, not only at the top of the page.
+  describeGrade: (total: number) => string | null
 }
 
 export function MarksForm({
@@ -131,6 +143,7 @@ export function MarksForm({
   structure,
   saved,
   onSubmitted,
+  describeGrade,
 }: MarksFormProps) {
   // The boxes to show in breakdown mode, e.g. Internal /60 and End-sem /40.
   const components = MARK_STRUCTURES[structure]
@@ -314,6 +327,8 @@ export function MarksForm({
           kind: "success",
           wasUpdate: alreadySubmitted,
           count: result.count,
+          total: result.total,
+          grade: describeGrade(result.total),
         })
         setAlreadySubmitted(true)
         onSubmitted({
@@ -352,7 +367,10 @@ export function MarksForm({
       {/* Cloudflare's bot check. In "Invisible" mode it draws nothing here. */}
       <Script src={TURNSTILE_SCRIPT} />
       <div ref={turnstileContainer} />
-      {alreadySubmitted && (
+      {/* For returning visitors only (the form opened with their saved
+          entry), not straight after a first submit: then it read like a
+          warning at the moment of thanks. */}
+      {saved !== null && (
         <p className="rounded-lg border px-4 py-3 text-sm">
           You&apos;ve already submitted — editing replaces your entry.
         </p>
@@ -538,18 +556,29 @@ export function MarksForm({
             <ShareButton subjectName={subjectName} variant="default" />
           </div>
         ) : (
-          <p
+          // Stats are unlocked: say what the total means, and offer to share.
+          <div
             role="status"
-            className="rounded-lg bg-muted px-4 py-3 text-center text-sm"
+            className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3 text-center text-sm"
           >
-            <Check
-              aria-hidden="true"
-              className="mr-1 inline size-4 align-[-0.125em]"
-            />
-            {status.wasUpdate
-              ? "Updated. Your earlier entry was replaced."
-              : "Thanks! Your marks were saved."}
-          </p>
+            <p>
+              <strong>
+                <Check
+                  aria-hidden="true"
+                  className="mr-1 inline size-4 align-[-0.125em]"
+                />
+                {status.wasUpdate ? "Updated" : "Saved"} · {status.total} / 100
+                {status.grade && <> → {status.grade}</>}
+              </strong>
+              {status.wasUpdate && (
+                <>
+                  <br />
+                  Your earlier entry was replaced.
+                </>
+              )}
+            </p>
+            <ShareButton subjectName={subjectName} variant="default" />
+          </div>
         ))}
       {status.kind !== "error" && turnstileProblem(turnstileState) && (
         <p role="alert" className="text-center text-sm text-destructive">

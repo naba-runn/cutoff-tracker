@@ -1,12 +1,17 @@
-// The predicted cutoffs: the likely range of each grade's cutoff, how
-// confident that is, and (once this browser has submitted) the grades the
-// student's own total would likely get, shown first.
+// The predicted cutoffs: the likely range of each grade's cutoff and how
+// confident that is. Once this browser has submitted, the student's likely
+// grade comes first, big (<YourResult>), and their row is marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
+import { ShareButton } from "@/components/share-button"
+import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
   MEDIUM_CONFIDENCE_FROM,
+  gradeRangeText,
+  gradesBetween,
   predictedGradeRange,
+  type Grade,
   type Confidence,
   type CutoffRange,
   type Prediction,
@@ -30,22 +35,39 @@ function rangeText(range: CutoffRange): string {
 type PredictedCutoffsProps = {
   prediction: Prediction
   yourTotal: number | null // set once this browser has submitted
+  yourPercentile?: number | null // from the student's last submit
   // False when a card title above already says "Likely cutoffs".
   showTitle?: boolean
+  // Given when this is the page's main answer: adds a Share button.
+  subjectName?: string
 }
 
 export function PredictedCutoffs({
   prediction,
   yourTotal,
+  yourPercentile = null,
   showTitle = true,
+  subjectName,
 }: PredictedCutoffsProps) {
   const yourGrades =
     yourTotal === null
       ? null
       : predictedGradeRange(yourTotal, prediction.cutoffs)
+  // The table rows to mark as "you" (one, or two on a boundary).
+  const yourRows: Grade[] = yourGrades ? gradesBetween(yourGrades) : []
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Your likely grade first: it's what you came for. */}
+      {yourTotal !== null && yourGrades !== null && (
+        <YourResult
+          grade={gradeRangeText(yourGrades)}
+          exact={false}
+          total={yourTotal}
+          percentile={yourPercentile}
+        />
+      )}
+
       <div className="flex flex-col gap-1">
         {showTitle && (
           <h3 className="text-sm font-medium">Predicted cutoffs</h3>
@@ -54,18 +76,6 @@ export function PredictedCutoffs({
           {CONFIDENCE_TEXT[prediction.confidence]}
         </p>
       </div>
-
-      {/* Your likely grade first: it's what you came for. */}
-      {yourTotal !== null && yourGrades !== null && (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-          Your total {yourTotal}: likely{" "}
-          <strong>
-            {yourGrades.best === yourGrades.worst
-              ? yourGrades.best
-              : `${yourGrades.worst} to ${yourGrades.best}`}
-          </strong>
-        </p>
-      )}
 
       {/* Rounded corners don't apply to a <table>'s own border, so the
           border and rounding go on a box around it. */}
@@ -81,22 +91,24 @@ export function PredictedCutoffs({
           </thead>
           <tbody className="divide-y">
             {prediction.cutoffs.map((range) => (
-              <tr key={range.grade}>
-                <td className="px-3 py-2 font-medium">{range.grade}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {rangeText(range)}
-                </td>
-              </tr>
+              <GradeRow
+                key={range.grade}
+                grade={range.grade}
+                yours={yourRows.includes(range.grade)}
+              >
+                <span className="tabular-nums">{rangeText(range)}</span>
+              </GradeRow>
             ))}
-            <tr>
-              <td className="px-3 py-2 font-medium">F</td>
-              <td className="px-3 py-2 text-right text-muted-foreground">
-                below E
-              </td>
-            </tr>
+            <GradeRow grade="F" yours={yourRows.includes("F")}>
+              <span className="text-muted-foreground">below E</span>
+            </GradeRow>
           </tbody>
         </table>
       </div>
+
+      {subjectName && (
+        <ShareButton subjectName={subjectName} variant="default" />
+      )}
 
       <p className="text-xs text-muted-foreground">
         Unofficial estimate based on self-reported marks; people who did well
@@ -133,5 +145,30 @@ export function PredictedCutoffs({
         </div>
       </details>
     </div>
+  )
+}
+
+// One row of a cutoff table. The student's own grade gets the accent tint
+// and a "you" tag, like their bar in the histogram. Also used by the lab
+// table (components/lab-cutoffs.tsx).
+export function GradeRow({
+  grade,
+  yours,
+  children,
+}: {
+  grade: Grade
+  yours: boolean
+  children: React.ReactNode // the cutoff cell's contents
+}) {
+  return (
+    <tr className={yours ? "bg-primary/10" : undefined}>
+      <td className="px-3 py-2 font-medium">
+        {grade}
+        {yours && (
+          <span className="ml-2 text-xs font-semibold text-primary">you</span>
+        )}
+      </td>
+      <td className="px-3 py-2 text-right">{children}</td>
+    </tr>
   )
 }
