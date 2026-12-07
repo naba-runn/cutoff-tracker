@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from "react"
 
+import { LabCutoffs } from "@/components/lab-cutoffs"
 import { MarksForm } from "@/components/marks-form"
 import { SubjectStats } from "@/components/subject-stats"
 import {
@@ -98,6 +99,11 @@ export function SubjectPanel({
       </Card>
 
       {saved && <YourPosition saved={saved} />}
+
+      {/* Labs: fixed cutoffs and the student's exact grade. */}
+      {structure === "lab" && (
+        <LabCutoffs yourTotal={saved?.savedTotal ?? null} />
+      )}
 
       <Card>
         <CardHeader>

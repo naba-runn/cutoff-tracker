@@ -5,6 +5,8 @@ import {
   bootstrapCutoffs,
   confidenceLabel,
   cutoffs,
+  LAB_CUTOFFS,
+  labGrade,
   meanAndSd,
   predictedGradeRange,
   seededRandom,
@@ -156,6 +158,39 @@ describe("confidenceLabel", () => {
     expect(confidenceLabel(40)).toBe("medium")
     expect(confidenceLabel(99)).toBe("medium")
     expect(confidenceLabel(100)).toBe("high")
+  })
+})
+
+describe("lab subjects (fixed cutoffs)", () => {
+  it("lists A+ 90 down to E 40, in grade order", () => {
+    expect(LAB_CUTOFFS).toEqual([
+      { grade: "A+", cutoff: 90 },
+      { grade: "A", cutoff: 80 },
+      { grade: "B", cutoff: 70 },
+      { grade: "C", cutoff: 60 },
+      { grade: "D", cutoff: 50 },
+      { grade: "E", cutoff: 40 },
+    ])
+  })
+
+  it("gives the grade for a total, counting a total on a cutoff as that grade", () => {
+    expect(labGrade(100)).toBe("A+")
+    expect(labGrade(90)).toBe("A+")
+    expect(labGrade(89)).toBe("A")
+    expect(labGrade(80)).toBe("A")
+    expect(labGrade(79.5)).toBe("B")
+    expect(labGrade(60)).toBe("C")
+    expect(labGrade(50)).toBe("D")
+    expect(labGrade(40)).toBe("E")
+    expect(labGrade(39)).toBe("F")
+    expect(labGrade(0)).toBe("F")
+  })
+
+  it("doesn't depend on the class: same grade whatever the average", () => {
+    // The class-average rule would give A+ for 83 in a weak class
+    // (cutoffs(57, 13) → A+ 83); a lab still gives A.
+    expect(cutoffs(57, 13)[0].cutoff).toBe(83)
+    expect(labGrade(83)).toBe("A")
   })
 })
 

@@ -8,11 +8,13 @@
 //     Under 30 submissions, highest/lowest are rounded to the nearest 5
 //     (see lib/privacy.ts) and `extremesRounded` is true.
 //     Also `prediction`: the likely range of each grade's cutoff, and how
-//     confident that is (see lib/prediction.ts).
+//     confident that is (see lib/prediction.ts). null for lab subjects:
+//     their cutoffs are fixed (LAB_CUTOFFS), not worked out from marks.
 
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
 import { applyPrivacy } from "@/lib/privacy"
+import { isLabSubject } from "@/lib/marks"
 import { bootstrapCutoffs, confidenceLabel } from "@/lib/prediction"
 import { getCurrentSession } from "@/lib/session"
 import { getTotals } from "@/lib/submissions"
@@ -65,10 +67,12 @@ export async function GET(request: Request) {
     // Only ranges worked out from everyone's totals: no individual marks.
     // A fixed seed means the same submissions always give the same ranges,
     // so they don't jump around on every reload.
-    prediction: {
-      cutoffs: bootstrapCutoffs(totals, { seed: 1 }),
-      confidence: confidenceLabel(totals.length),
-    },
+    prediction: isLabSubject(subject.name)
+      ? null
+      : {
+          cutoffs: bootstrapCutoffs(totals, { seed: 1 }),
+          confidence: confidenceLabel(totals.length),
+        },
   }
 
   return Response.json(body)

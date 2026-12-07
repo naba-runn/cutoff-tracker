@@ -31,7 +31,7 @@ export type StatsResponse =
   | { enough: false; count: number; needed: number }
   | ({ enough: true } & SubjectStats & {
         extremesRounded: boolean
-        prediction: Prediction
+        prediction: Prediction | null // null for lab subjects (fixed cutoffs)
       })
 
 // Rounds to 1 decimal place: 72.3456 → 72.3
