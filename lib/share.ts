@@ -5,7 +5,7 @@
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 
 // e.g. "Help predict the Data Structures cutoff — anonymous, 30 seconds:
-// https://cutoff-tracker.vercel.app/sem/3/cs/data-structures"
+// https://mit-cutoff-tracker.vercel.app/sem/3/cs/data-structures"
 // The link goes inside the message (not as a separate field) so every app
 // shows it, and WhatsApp builds its preview from it.
 export function shareMessage(subjectName: string, url: string): string {

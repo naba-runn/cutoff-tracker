@@ -1,4 +1,4 @@
-// The site's full address, e.g. "https://cutoff-tracker.vercel.app".
+// The site's full address, e.g. "https://mit-cutoff-tracker.vercel.app".
 // Link previews (WhatsApp etc.) need full URLs for images, so app/layout.tsx
 // uses this as `metadataBase`.
 //
