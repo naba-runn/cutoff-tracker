@@ -1,11 +1,13 @@
 // Rules for the home-page picker (semester → branch → subjects).
 //
-// The URL is the source of truth: /?sem=5&branch=it. The only other input is
+// The URL is the source of truth: /?sem=5&branch=it. Semesters 1–2 pick a
+// cycle, then a stream: /?sem=1&cycle=phy, then /?sem=1&branch=cs-phy (the
+// branch codes there are stream + cycle). The only other input is
 // the "last_pick" cookie (e.g. "5:it"), set by proxy.ts, which lets "/"
 // show your last semester + branch straight away on a return visit.
 // Everything here is a plain function, so it is easy to test.
 
-import { type Branch, findBranch, getBranches } from "@/lib/subjects"
+import { type Branch, findBranch } from "@/lib/subjects"
 
 export const LAST_PICK_COOKIE = "last_pick"
 export const LAST_PICK_MAX_AGE = 60 * 60 * 24 * 365 // 1 year, in seconds
@@ -14,9 +16,37 @@ export const LAST_PICK_MAX_AGE = 60 * 60 * 24 * 365 // 1 year, in seconds
 // into with Object.fromEntries): a value can be missing or repeated.
 export type SearchParams = Record<string, string | string[] | undefined>
 
+// Semesters 1–2 only: Physics or Chemistry cycle, CS or Non-CS stream.
+export type Cycle = "phy" | "chm"
+export type Stream = "cs" | "noncs"
+export const CYCLES: { value: Cycle; label: string }[] = [
+  { value: "phy", label: "Physics cycle" },
+  { value: "chm", label: "Chemistry cycle" },
+]
+export const STREAMS: { value: Stream; label: string }[] = [
+  { value: "cs", label: "CS stream" },
+  { value: "noncs", label: "Non-CS stream" },
+]
+
 export type Pick = {
   sem: number | null
   branch: Branch | null // only ever set together with sem
+  // Semesters 1–2: the chosen cycle, from ?cycle= or from the branch
+  // ("cs-phy" → "phy"). Always null in other semesters.
+  cycle: Cycle | null
+}
+
+// Semesters 1 and 2 are split by cycle and stream instead of branch.
+export function isFirstYear(sem: number): boolean {
+  return sem <= 2
+}
+
+// "cs-phy" → { stream: "cs", cycle: "phy" }; null for other branches.
+export function splitFirstYearBranch(
+  branch: Branch
+): { stream: Stream; cycle: Cycle } | null {
+  const match = branch.slug.match(/^(cs|noncs)-(phy|chm)$/)
+  return match ? { stream: match[1] as Stream, cycle: match[2] as Cycle } : null
 }
 
 // URLSearchParams → the same shape Next.js gives pages, keeping repeated
@@ -37,15 +67,26 @@ function parseSem(value: string | string[] | undefined): number | null {
   return Number(value)
 }
 
-// Reads ?sem= and ?branch=. Anything invalid is ignored, never an error:
-// a bad branch keeps the semester, a branch without a semester is dropped.
+// Reads ?sem=, ?branch= and (semesters 1–2) ?cycle=. Anything invalid is
+// ignored, never an error: a bad branch keeps the semester, a branch without
+// a semester is dropped, and a valid branch wins over ?cycle=.
 export function parsePickerParams(params: SearchParams): Pick {
   const sem = parseSem(params.sem)
-  if (sem === null) return { sem: null, branch: null }
+  if (sem === null) return { sem: null, branch: null, cycle: null }
   const branchSlug = params.branch
   const branch =
     typeof branchSlug === "string" ? findBranch(sem, branchSlug) : null
-  return { sem, branch }
+  return { sem, branch, cycle: cycleFor(sem, branch, params.cycle) }
+}
+
+function cycleFor(
+  sem: number,
+  branch: Branch | null,
+  cycleParam: string | string[] | undefined
+): Cycle | null {
+  if (!isFirstYear(sem)) return null
+  if (branch) return splitFirstYearBranch(branch)?.cycle ?? null
+  return cycleParam === "phy" || cycleParam === "chm" ? cycleParam : null
 }
 
 // "5:it" → { sem: 5, branch: IT }. Returns null for anything else: a
@@ -79,8 +120,8 @@ export type ResolvedPick = Pick & {
 // What the home page should show.
 // - The URL decides whenever it says anything (sem, branch or change).
 // - Only a plain "/" (no query at all) restores the cookie's pick.
-// - "?change=1" (from the chips and "Change") never restores, so you can
-//   get back to the semester step.
+// - "?change=1" (from "Change") never restores, so you can get back to an
+//   empty picker.
 export function resolvePick(
   params: SearchParams,
   cookieValue: string | undefined | null
@@ -88,53 +129,45 @@ export function resolvePick(
   const plainHome = Object.keys(params).length === 0
   if (plainHome) {
     const saved = parseSavedPick(cookieValue)
-    if (saved) return { ...saved, restored: true }
+    if (saved) {
+      return {
+        ...saved,
+        cycle: cycleFor(saved.sem, saved.branch, undefined),
+        restored: true,
+      }
+    }
   }
   return { ...parsePickerParams(params), restored: false }
 }
 
-// URLs for each step. `change` stops "/" from restoring the saved pick.
+// URLs for each step. `change` stops "/" from restoring the saved pick;
+// `cycle` is for semesters 1–2 before a stream is chosen.
 export function pickerHref(
   sem: number | null = null,
   branch: Branch | null = null,
-  { change = false }: { change?: boolean } = {}
+  {
+    change = false,
+    cycle = null,
+  }: { change?: boolean; cycle?: Cycle | null } = {}
 ): string {
   const query = new URLSearchParams()
   if (sem !== null) query.set("sem", String(sem))
   if (sem !== null && branch !== null) query.set("branch", branch.slug)
+  if (sem !== null && branch === null && cycle !== null) {
+    query.set("cycle", cycle)
+  }
   if (change) query.set("change", "1")
   const text = query.toString()
   return text ? `/?${text}` : "/"
 }
 
-export type BranchRow = {
-  label: string | null // "CS" / "Non-CS" in sem 1–2, null otherwise
-  branches: { branch: Branch; buttonLabel: string }[]
-}
-
-// Semesters 1–2 are a 2×2 grid: stream (CS / Non-CS) × cycle (Physics /
-// Chemistry). Other semesters are one list of branches.
-export function branchRows(sem: number): BranchRow[] {
-  const branches = getBranches(sem)
-  if (sem > 2) {
-    return [
-      {
-        label: null,
-        branches: branches.map((b) => ({ branch: b, buttonLabel: b.label })),
-      },
-    ]
-  }
-  const streams = [
-    { label: "CS", prefix: "cs-" },
-    { label: "Non-CS", prefix: "noncs-" },
-  ]
-  return streams.map(({ label, prefix }) => ({
-    label,
-    branches: ["phy", "chm"].flatMap((cycle) => {
-      const branch = branches.find((b) => b.slug === `${prefix}${cycle}`)
-      if (!branch) return []
-      const buttonLabel = cycle === "phy" ? "Physics cycle" : "Chemistry cycle"
-      return [{ branch, buttonLabel }]
-    }),
-  }))
+// Semesters 1–2: where a cycle or stream button leads. With both chosen it
+// is the full pick (?branch=cs-phy); with only a cycle, ?cycle=phy.
+export function firstYearHref(
+  sem: number,
+  cycle: Cycle,
+  stream: Stream | null
+): string {
+  const branch = stream ? findBranch(sem, `${stream}-${cycle}`) : null
+  return branch ? pickerHref(sem, branch) : pickerHref(sem, null, { cycle })
 }

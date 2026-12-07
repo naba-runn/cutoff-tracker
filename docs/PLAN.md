@@ -191,9 +191,10 @@ with different marks and cutoffs, so each gets its own subject page.
 
 2E. One-page picker on the home page
 - / is semester → branch → subjects in one page: /?sem=5&branch=it.
-  Server-rendered from the URL (shared links show the list without JS);
-  finished steps become chips ("Sem 5 ✕"); new steps scroll into view.
-  Sem 1–2: a CS / Non-CS × Physics / Chemistry cycle grid.
+  Server-rendered from the URL (shared links show the list without JS).
+  Every step stays open with the choice highlighted (like rankpredictor's
+  GPA calculator); new steps scroll into view.
+  Sem 1–2: cycle (/?sem=1&cycle=phy), then stream (/?sem=1&branch=cs-phy).
 - lib/picker.ts (tests in lib/picker.test.ts): query and cookie parsing.
 - "last_pick" cookie ("5:it", 1 year, SameSite=Lax, HttpOnly) set by
   proxy.ts for valid picks, never on prefetches. A plain "/" shows the
