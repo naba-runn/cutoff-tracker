@@ -69,6 +69,10 @@ export default function PrivacyPage() {
           subject, so the form fills itself in when you come back. Clearing this
           site&apos;s data in your browser removes them.
         </p>
+        <p>
+          One preference cookie remembers your last semester and branch on this
+          device. No tracking cookies.
+        </p>
       </Section>
 
       <Section title="Other services">

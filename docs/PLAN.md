@@ -189,6 +189,18 @@ with different marks and cutoffs, so each gets its own subject page.
 - [YOU] Run supabase/one-off/2026-12-remove-elective-slot-submissions.sql
   on dev, then prod (count first, then delete).
 
+2E. One-page picker on the home page
+- / is semester → branch → subjects in one page: /?sem=5&branch=it.
+  Server-rendered from the URL (shared links show the list without JS);
+  finished steps become chips ("Sem 5 ✕"); new steps scroll into view.
+  Sem 1–2: a CS / Non-CS × Physics / Chemistry cycle grid.
+- lib/picker.ts (tests in lib/picker.test.ts): query and cookie parsing.
+- "last_pick" cookie ("5:it", 1 year, SameSite=Lax, HttpOnly) set by
+  proxy.ts for valid picks, never on prefetches. A plain "/" shows the
+  saved pick ("Showing your last pick · Change"); ?change=1 skips it.
+- /sem/:sem and /sem/:sem/:branch redirect (307) to the picker; subject
+  URLs are unchanged.
+
 ## Step 3 — Polish
 
 3A. Replace the template README: the problem, a Mermaid architecture
