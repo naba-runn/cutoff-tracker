@@ -32,6 +32,7 @@ type SubjectPanelProps = {
   sem: number
   branch: string
   subject: string
+  subjectName: string // e.g. "Data Structures"
   structure: Structure // theory (20/30/50) or lab (60/40)
   sessionLabel: string // the current session, e.g. "2026-27 odd semester"
 }
@@ -40,6 +41,7 @@ export function SubjectPanel({
   sem,
   branch,
   subject,
+  subjectName,
   structure,
   sessionLabel,
 }: SubjectPanelProps) {
@@ -106,6 +108,7 @@ export function SubjectPanel({
             sem={sem}
             branch={branch}
             subject={subject}
+            subjectName={subjectName}
             refreshKey={refreshKey}
             yourTotal={saved?.savedTotal ?? null}
           />

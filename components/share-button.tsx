@@ -1,22 +1,47 @@
 "use client"
 
-// Copies the current page's link so students can paste it into WhatsApp.
+// Shares the current subject page, e.g. into a WhatsApp group.
+//
+// On phones it opens the phone's own share menu (the Web Share API), with a
+// message like "Help predict the Data Structures cutoff — anonymous,
+// 30 seconds: <link>". Where that isn't available (most computers), it copies
+// the same message so it can be pasted anywhere.
 
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { shareMessage } from "@/lib/share"
 
-export function ShareButton() {
+type ShareButtonProps = {
+  subjectName: string // e.g. "Data Structures"
+}
+
+export function ShareButton({ subjectName }: ShareButtonProps) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
 
-  async function copyLink() {
+  async function share() {
+    const message = shareMessage(subjectName, window.location.href)
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ text: message })
+        return
+      } catch (error) {
+        // The student closed the share menu: nothing to do.
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return
+        }
+        // Anything else (e.g. sharing blocked): fall back to copying.
+      }
+    }
+
     try {
-      await navigator.clipboard.writeText(window.location.href)
+      await navigator.clipboard.writeText(message)
       setState("copied")
       setTimeout(() => setState("idle"), 2000)
     } catch {
       // Clipboard access can be blocked (e.g. on plain http://), so show the
-      // link instead and let the student copy it by hand.
+      // message instead and let the student copy it by hand.
       setState("failed")
     }
   }
@@ -27,14 +52,16 @@ export function ShareButton() {
         type="button"
         variant="outline"
         className="h-11 w-full text-base"
-        onClick={copyLink}
+        onClick={share}
       >
-        {state === "copied" ? "✓ Link copied" : "Copy link to share"}
+        {state === "copied"
+          ? "✓ Copied, paste it in your group"
+          : "Share with your class"}
       </Button>
       {state === "failed" && (
         <p className="text-sm break-all text-muted-foreground select-all">
-          Couldn&apos;t copy automatically. Here&apos;s the link:{" "}
-          {window.location.href}
+          Couldn&apos;t copy automatically. Here&apos;s the message:{" "}
+          {shareMessage(subjectName, window.location.href)}
         </p>
       )}
     </div>

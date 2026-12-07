@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
@@ -28,6 +29,29 @@ export function generateStaticParams() {
       }))
     )
   )
+}
+
+// The page title and description, also used for link previews. The preview
+// image itself comes from opengraph-image.tsx next to this file.
+export async function generateMetadata(
+  props: PageProps<"/sem/[sem]/[branch]/[subject]">
+): Promise<Metadata> {
+  const params = await props.params
+  const sem = parseSemester(params.sem)
+  const branch = sem === null ? null : findBranch(sem, params.branch)
+  const subject =
+    sem === null || branch === null
+      ? null
+      : findSubject(sem, branch, params.subject)
+  if (sem === null || branch === null || subject === null) return {}
+
+  const title = `${subject.name} cutoff · Sem ${sem} ${branch.label}`
+  const description = `Anonymous marks from MIT Manipal students to estimate the ${subject.name} grade cutoffs. Add yours in 30 seconds.`
+  return {
+    title,
+    description,
+    openGraph: { title, description },
+  }
 }
 
 export default async function SubjectPage(
@@ -68,6 +92,7 @@ export default async function SubjectPage(
           sem={sem}
           branch={branch.slug}
           subject={subject.slug}
+          subjectName={subject.name}
           structure={structureFor(subject.name)}
           sessionLabel={sessionLabel(getCurrentSession())}
         />

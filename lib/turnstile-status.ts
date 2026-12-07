@@ -23,7 +23,8 @@ type TurnstileState = {
 // The problem to show next to the form, or null if there isn't one (yet).
 export function turnstileProblem(state: TurnstileState): string | null {
   if (state.hasToken) return null
-  if (state.errorCode !== null || state.timedOut) return TURNSTILE_BLOCKED_MESSAGE
+  if (state.errorCode !== null || state.timedOut)
+    return TURNSTILE_BLOCKED_MESSAGE
   return null
 }
 
