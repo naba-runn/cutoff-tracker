@@ -50,6 +50,7 @@ import {
   type Mode,
   type Structure,
 } from "@/lib/marks"
+import { Bubble } from "@/components/omr"
 import type { SavedSubmission } from "@/lib/saved-submission"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 import {
@@ -95,8 +96,10 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 // primary colour (like the Submit button), so it's obvious which mode is on,
 // even on a dim phone screen in sunlight. The default faint grey tint was
 // almost invisible.
+// Each option is a bubble and its label, like the rest of the sheet; the
+// chosen one is filled in.
 const TOGGLE_ITEM =
-  "h-10 flex-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground"
+  "h-12 flex-1 justify-start gap-3 border-2 border-primary px-3 text-base font-medium text-foreground hover:bg-secondary aria-pressed:bg-transparent aria-pressed:font-bold"
 
 // Where the form is in the submit process.
 type Status =
@@ -371,7 +374,7 @@ export function MarksForm({
           entry), not straight after a first submit: then it read like a
           warning at the moment of thanks. */}
       {saved !== null && (
-        <p className="rounded-lg border px-4 py-3 text-sm">
+        <p className="border-2 border-primary bg-secondary px-4 py-3 text-sm">
           You&apos;ve already submitted — editing replaces your entry.
         </p>
       )}
@@ -393,9 +396,19 @@ export function MarksForm({
         className="w-full"
       >
         <ToggleGroupItem value="breakdown" className={TOGGLE_ITEM}>
+          <Bubble
+            fill={mode === "breakdown" ? "you" : "empty"}
+            stroke={mode === "breakdown"}
+            className="h-5 w-8"
+          />
           Breakdown
         </ToggleGroupItem>
-        <ToggleGroupItem value="total" className={TOGGLE_ITEM}>
+        <ToggleGroupItem value="total" className={`${TOGGLE_ITEM} border-l-0`}>
+          <Bubble
+            fill={mode === "total" ? "you" : "empty"}
+            stroke={mode === "total"}
+            className="h-5 w-8"
+          />
           Total only
         </ToggleGroupItem>
       </ToggleGroup>
@@ -419,7 +432,7 @@ export function MarksForm({
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder={`0 – ${c.max}`}
-                  className="h-11"
+                  className="h-12"
                   value={marks[c.key]}
                   onChange={(e) => {
                     setMarks({ ...marks, [c.key]: e.target.value })
@@ -450,7 +463,7 @@ export function MarksForm({
             )
           })}
 
-          <div className="flex items-baseline justify-between gap-3 rounded-lg bg-muted px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3 border-2 border-primary px-4 py-3">
             <span className="text-sm text-muted-foreground">
               Total
               {!nothingEntered && !breakdownComplete && (
@@ -463,7 +476,7 @@ export function MarksForm({
               )}
             </span>
             <span
-              className={`text-2xl font-semibold tabular-nums ${
+              className={`text-2xl font-extrabold ${
                 breakdownComplete ? "" : "text-muted-foreground"
               }`}
             >
@@ -488,7 +501,7 @@ export function MarksForm({
               inputMode="decimal"
               autoComplete="off"
               placeholder={`0 – ${TOTAL_MAX}`}
-              className="h-11"
+              className="h-12"
               value={total}
               onChange={(e) => {
                 setTotal(e.target.value)
@@ -520,7 +533,7 @@ export function MarksForm({
       <Button
         type="submit"
         variant={status.kind === "success" ? "outline" : "default"}
-        className="h-11 w-full text-base"
+        className="h-12 w-full text-base"
         disabled={status.kind === "sending"}
       >
         {status.kind === "sending"
@@ -538,7 +551,7 @@ export function MarksForm({
           // student most wants them, so ask them to share right here.
           <div
             role="status"
-            className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3 text-center text-sm"
+            className="flex flex-col gap-3 border-2 border-primary bg-secondary px-4 py-3 text-center text-sm"
           >
             <p>
               <strong>
@@ -559,7 +572,7 @@ export function MarksForm({
           // Stats are unlocked: say what the total means, and offer to share.
           <div
             role="status"
-            className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3 text-center text-sm"
+            className="flex flex-col gap-3 border-2 border-primary bg-secondary px-4 py-3 text-center text-sm"
           >
             <p>
               <strong>

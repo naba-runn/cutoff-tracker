@@ -12,7 +12,8 @@ const LINK =
 
 export function SiteFooter() {
   return (
-    <footer className="mx-auto flex w-full max-w-2xl flex-col gap-1 p-4 text-sm text-muted-foreground sm:p-6">
+    // Ruled off like the foot of the sheet.
+    <footer className="mt-4 flex flex-col gap-1 border-t-2 border-primary pt-2 pb-6 text-sm text-muted-foreground">
       <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
         <Link href="/privacy" className={LINK}>
           Privacy
@@ -28,7 +29,9 @@ export function SiteFooter() {
       </nav>
       {/* Said on every page: students arrive from shared links and may
           assume a site with the college's name on it is official. */}
-      <p>Unofficial student project, not affiliated with MIT Manipal.</p>
+      <p className="text-pretty">
+        Unofficial student project, not affiliated with MIT Manipal.
+      </p>
     </footer>
   )
 }

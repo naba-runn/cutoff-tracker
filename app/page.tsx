@@ -17,7 +17,8 @@ import { cookies } from "next/headers"
 import Link from "next/link"
 
 import { PickerScroll } from "@/components/picker-scroll"
-import { SiteMark } from "@/components/site-wordmark"
+import { Bubble } from "@/components/omr"
+import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectList } from "@/components/subject-list"
 import {
   CYCLES,
@@ -66,23 +67,20 @@ export default async function HomePage(props: PageProps<"/">) {
           : `branches-${sem}`
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
-          <SiteMark className="size-6" />
-          Cutoff Tracker
-        </h1>
+    <main className="flex flex-1 flex-col gap-5 py-4 sm:py-6">
+      <div className="flex flex-col gap-2">
+        <SheetHeader isHome />
         <p className="text-sm text-muted-foreground">
           MIT Manipal · Anonymous marks, estimated grade cutoffs.
         </p>
-      </header>
+      </div>
 
       {restored && (
         <p className="text-sm text-muted-foreground">
           Showing your last pick ·{" "}
           <Link
             href={pickerHref(null, null, { change: true })}
-            className="font-medium text-foreground underline underline-offset-4"
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline"
           >
             Change
           </Link>
@@ -118,25 +116,31 @@ function SemesterStep({
   newestStep: string
 }) {
   return (
-    <section aria-labelledby="semester-heading" className="flex flex-col gap-3">
+    <Step id="semester-heading" title="Pick your semester">
       {newestStep === "semesters" && <PickerScroll step={newestStep} />}
-      <h2 id="semester-heading" className="font-medium">
-        Pick your semester
-      </h2>
-      <div className="grid grid-cols-4 gap-3">
+      {/* One row of numbered bubbles, like the digit rows on an answer
+          sheet. The chosen one is filled in. */}
+      <div className="grid grid-cols-8 gap-1">
         {SEMESTERS.map((sem) => (
-          <ChoiceLink
+          <Link
             key={sem}
             href={pickerHref(sem)}
-            selected={sem === selected}
-            className="text-2xl"
+            scroll={false}
+            aria-current={sem === selected ? "true" : undefined}
+            className="flex min-h-14 items-center justify-center hover:bg-secondary"
           >
-            <span className="sr-only">Semester </span>
-            {sem}
-          </ChoiceLink>
+            <span className="sr-only">Semester {sem}</span>
+            <Bubble
+              fill={sem === selected ? "you" : "empty"}
+              stroke={sem === selected}
+              className="h-8 w-full max-w-12 text-base"
+            >
+              {sem}
+            </Bubble>
+          </Link>
         ))}
       </div>
-    </section>
+    </Step>
   )
 }
 
@@ -151,12 +155,9 @@ function BranchStep({
 }) {
   const branches = getBranches(sem)
   return (
-    <section aria-labelledby="branch-heading" className="flex flex-col gap-3">
+    <Step id="branch-heading" title="Pick your branch">
       {newestStep === `branches-${sem}` && <PickerScroll step={newestStep} />}
-      <h2 id="branch-heading" className="font-medium">
-        Pick your branch
-      </h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3">
         {branches.map((branch) => (
           // prefetch={false}: these links set the "last_pick" cookie, so
           // only load them when tapped (proxy.ts also skips prefetches).
@@ -175,7 +176,7 @@ function BranchStep({
           No branches for this semester yet.
         </p>
       )}
-    </section>
+    </Step>
   )
 }
 
@@ -195,12 +196,9 @@ function FirstYearSteps({
   const stream = branch ? (splitFirstYearBranch(branch)?.stream ?? null) : null
   return (
     <>
-      <section aria-labelledby="cycle-heading" className="flex flex-col gap-3">
+      <Step id="cycle-heading" title="Pick your cycle">
         {newestStep === `branches-${sem}` && <PickerScroll step={newestStep} />}
-        <h2 id="cycle-heading" className="font-medium">
-          Pick your cycle
-        </h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2">
           {CYCLES.map((option) => (
             <ChoiceLink
               key={option.value}
@@ -212,20 +210,14 @@ function FirstYearSteps({
             </ChoiceLink>
           ))}
         </div>
-      </section>
+      </Step>
 
       {cycle !== null && (
-        <section
-          aria-labelledby="stream-heading"
-          className="flex flex-col gap-3"
-        >
+        <Step id="stream-heading" title="Pick your stream">
           {newestStep === `streams-${sem}-${cycle}` && (
             <PickerScroll step={newestStep} />
           )}
-          <h2 id="stream-heading" className="font-medium">
-            Pick your stream
-          </h2>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2">
             {STREAMS.map((option) => (
               <ChoiceLink
                 key={option.value}
@@ -237,7 +229,7 @@ function FirstYearSteps({
               </ChoiceLink>
             ))}
           </div>
-        </section>
+        </Step>
       )}
     </>
   )
@@ -253,51 +245,79 @@ function SubjectStep({
   newestStep: string
 }) {
   return (
-    <section aria-labelledby="subject-heading" className="flex flex-col gap-3">
+    <Step
+      id="subject-heading"
+      title={`Subjects · Sem ${sem} ${branch.label}`}
+      flush
+    >
       {newestStep === `subjects-${sem}-${branch.slug}` && (
         <PickerScroll step={newestStep} />
       )}
-      <h2 id="subject-heading" className="font-medium">
-        Subjects · Sem {sem} {branch.label}
-      </h2>
       {!isSemesterOpen(sem) && (
-        <p className="rounded-xl border p-3 text-sm text-muted-foreground">
+        <p className="border-b border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
           Marks for semester {sem} aren&apos;t open right now. You can still
           look around.
         </p>
       )}
       <SubjectList sem={sem} branch={branch} />
+    </Step>
+  )
+}
+
+// One step of the picker: a printed box with its question as the heading.
+// `flush` drops the inner padding, for content that rules its own rows.
+function Step({
+  id,
+  title,
+  flush = false,
+  children,
+}: {
+  id: string
+  title: string
+  flush?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className="border-2 border-primary">
+      <h2
+        id={id}
+        className="border-b border-border px-3 py-2.5 font-label text-sm font-bold tracking-[0.08em] text-primary uppercase"
+      >
+        {title}
+      </h2>
+      <div className={flush ? undefined : "p-2"}>{children}</div>
     </section>
   )
 }
 
-// A big tap target for one choice. The chosen one is filled in and marked
-// for screen readers (aria-current). scroll={false}: the page scrolls the
-// new step into view itself (PickerScroll).
+// One option: a bubble and its label, as on an answer sheet. The chosen
+// one is filled in and marked for screen readers (aria-current).
+// scroll={false}: the page scrolls the new step into view itself
+// (PickerScroll).
 function ChoiceLink({
   href,
   selected,
   prefetch,
-  className = "",
   children,
 }: {
   href: string
   selected: boolean
   prefetch?: boolean
-  className?: string
   children: React.ReactNode
 }) {
-  const look = selected
-    ? "border-primary bg-primary text-primary-foreground"
-    : "bg-card hover:bg-muted"
   return (
     <Link
       href={href}
       scroll={false}
       prefetch={prefetch}
       aria-current={selected ? "true" : undefined}
-      className={`flex min-h-14 items-center justify-center rounded-xl border px-3 py-2 text-center font-medium transition-colors ${look} ${className}`}
+      className={`flex min-h-12 items-center gap-3 px-2 hover:bg-secondary ${selected ? "font-bold" : "font-medium"}`}
     >
+      <Bubble
+        fill={selected ? "you" : "empty"}
+        stroke={selected}
+        className="h-5 w-8"
+      />
       {children}
     </Link>
   )

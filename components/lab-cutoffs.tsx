@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { GradeRow } from "@/components/predicted-cutoffs"
+import { GradeChips } from "@/components/predicted-cutoffs"
 import { ShareButton } from "@/components/share-button"
 import { YourResult } from "@/components/your-result"
 import { LAB_CUTOFFS, labGrade } from "@/lib/prediction"
@@ -48,32 +48,17 @@ export function LabCutoffs({
             percentile={yourPercentile}
           />
         )}
-        <div className="overflow-hidden rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">Grade</th>
-                <th className="px-3 py-2 text-right font-medium">
-                  Cutoff (total)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {LAB_CUTOFFS.map((c) => (
-                <GradeRow
-                  key={c.grade}
-                  grade={c.grade}
-                  yours={yourGrade === c.grade}
-                >
-                  <span className="tabular-nums">{c.cutoff}</span>
-                </GradeRow>
-              ))}
-              <GradeRow grade="F" yours={yourGrade === "F"}>
-                <span className="text-muted-foreground">below 40</span>
-              </GradeRow>
-            </tbody>
-          </table>
-        </div>
+        <GradeChips
+          label="Cutoff for each grade (total out of 100)"
+          chips={[
+            ...LAB_CUTOFFS.map((c) => ({
+              grade: c.grade,
+              cutoff: String(c.cutoff),
+            })),
+            { grade: "F" as const, cutoff: "below 40" },
+          ]}
+          yours={yourGrade ? [yourGrade] : []}
+        />
 
         {subjectName && (
           <ShareButton subjectName={subjectName} variant="default" />

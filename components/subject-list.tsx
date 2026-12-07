@@ -1,15 +1,11 @@
 // The list of subjects for one semester + branch, as shown in the last step
-// of the home-page picker. Core subjects are plain cards; elective options
-// are grouped under headings like "Flexible Core 1: pick yours".
+// of the home-page picker: ruled rows, like the lines of a printed list.
+// Elective options are grouped under headings like "Flexible Core 1: pick
+// yours".
 // A server component: the list is in the HTML, no JavaScript needed.
+import { ChevronDown, ChevronRight } from "lucide-react"
 import Link from "next/link"
 
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   type Branch,
   type Subject,
@@ -22,48 +18,46 @@ export function SubjectList({ sem, branch }: { sem: number; branch: Branch }) {
     `/sem/${sem}/${branch.slug}/${subject.slug}`
 
   return (
-    <div className="flex flex-col gap-3">
+    <ul className="divide-y divide-border">
       {groupSubjects(getSubjects(sem, branch)).map((section) =>
         section.group === null ? (
           section.subjects.map((subject) => (
-            <SubjectCard
-              key={subject.slug}
-              href={href(subject)}
-              subject={subject}
-            />
+            <li key={subject.slug}>
+              <SubjectRow href={href(subject)} subject={subject} />
+            </li>
           ))
         ) : (
           // Options for one slot, e.g. "Flexible Core 1: pick yours".
           // <details> opens and closes without any JavaScript. Long
           // elective/minor lists start closed; flexible cores start open.
-          <details
-            key={section.group.id}
-            open={!section.group.collapsed}
-            className="group/options rounded-xl border p-3"
-          >
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-medium [&::-webkit-details-marker]:hidden">
-              <span>{section.group.title}</span>
-              <span className="shrink-0 text-sm font-normal text-muted-foreground">
-                {section.subjects.length}{" "}
-                {section.subjects.length === 1 ? "option" : "options"}
-                <span className="ml-1 inline-block transition-transform group-open/options:rotate-90">
-                  ›
+          <li key={section.group.id}>
+            <details
+              open={!section.group.collapsed}
+              className="group/options bg-muted"
+            >
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 font-semibold hover:bg-secondary [&::-webkit-details-marker]:hidden">
+                <span>{section.group.title}</span>
+                <span className="flex shrink-0 items-center gap-1 text-sm font-normal text-muted-foreground">
+                  {section.subjects.length}{" "}
+                  {section.subjects.length === 1 ? "option" : "options"}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-4 transition-transform group-open/options:rotate-180"
+                  />
                 </span>
-              </span>
-            </summary>
-            <div className="mt-3 flex flex-col gap-3">
-              {section.subjects.map((subject) => (
-                <SubjectCard
-                  key={subject.slug}
-                  href={href(subject)}
-                  subject={subject}
-                />
-              ))}
-            </div>
-          </details>
+              </summary>
+              <ul className="divide-y divide-border border-t border-border bg-background pl-4">
+                {section.subjects.map((subject) => (
+                  <li key={subject.slug}>
+                    <SubjectRow href={href(subject)} subject={subject} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
         )
       )}
-    </div>
+    </ul>
   )
 }
 
@@ -83,18 +77,23 @@ function groupSubjects(subjects: Subject[]) {
   return sections
 }
 
-function SubjectCard({ href, subject }: { href: string; subject: Subject }) {
+function SubjectRow({ href, subject }: { href: string; subject: Subject }) {
   const credits = `${subject.credits} ${subject.credits === 1 ? "credit" : "credits"}`
   return (
-    <Link href={href} className="rounded-xl">
-      <Card size="sm" className="transition-colors hover:bg-muted">
-        <CardHeader>
-          <CardTitle>{subject.name}</CardTitle>
-          <CardDescription>
-            {subject.code ? `${subject.code} · ${credits}` : credits}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+    <Link
+      href={href}
+      className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 hover:bg-secondary"
+    >
+      <span className="flex flex-col">
+        <span className="font-semibold">{subject.name}</span>
+        <span className="text-sm text-muted-foreground">
+          {subject.code ? `${subject.code} · ${credits}` : credits}
+        </span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-primary"
+      />
     </Link>
   )
 }

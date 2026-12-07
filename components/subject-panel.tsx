@@ -25,6 +25,7 @@ import { LabCutoffs } from "@/components/lab-cutoffs"
 import { MarksForm } from "@/components/marks-form"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { SubjectStats, type LoadedStats } from "@/components/subject-stats"
+import { DigitBoxes } from "@/components/your-result"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -303,15 +304,9 @@ export function SubjectPanel({
 function YourPosition({ saved }: { saved: SavedSubmission }) {
   return (
     <Card>
-      <CardContent className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">Your total</p>
-        <p className="text-3xl font-semibold tabular-nums">
-          {saved.savedTotal}
-          <span className="text-base font-normal text-muted-foreground">
-            {" "}
-            / 100
-          </span>
-        </p>
+      <CardContent className="flex flex-col gap-2">
+        <p className="print-label">Your total, out of 100</p>
+        <DigitBoxes value={saved.savedTotal} />
         {saved.percentile !== null ? (
           <p className="text-sm">
             Higher than <strong>{saved.percentile}%</strong> of other

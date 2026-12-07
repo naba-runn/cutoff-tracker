@@ -3,7 +3,7 @@
 // something new, add it here.
 import type { Metadata } from "next"
 
-import { SiteCrumbs } from "@/components/site-wordmark"
+import { SheetHeader } from "@/components/site-wordmark"
 import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 
@@ -14,19 +14,21 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <header className="flex flex-col items-start gap-2">
-        <SiteCrumbs />
-        <h1 className="text-2xl font-semibold">Privacy</h1>
+    <main className="flex flex-1 flex-col gap-6 py-4 sm:py-6">
+      <div className="flex flex-col gap-3">
+        <SheetHeader />
+        <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.01em]">
+          Privacy
+        </h1>
         <p className="text-sm text-muted-foreground">
           Short version: no accounts, no names, and only totals across all
           students are ever shown.
         </p>
-      </header>
+      </div>
 
       <Section title="What we save">
         <p>When you submit marks for a subject, we save:</p>
-        <ul className="list-disc space-y-1 pl-5">
+        <ul className="list-disc space-y-1 pl-5 marker:text-primary">
           <li>your marks (internal, mid-sem and end-sem, or just the total)</li>
           <li>the session, semester, branch and subject</li>
           <li>
@@ -38,7 +40,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="What we don't collect">
-        <ul className="list-disc space-y-1 pl-5">
+        <ul className="list-disc space-y-1 pl-5 marker:text-primary">
           <li>no names, registration numbers, emails or phone numbers</li>
           <li>no accounts or logins</li>
           <li>no tracking cookies and no analytics</li>
@@ -89,8 +91,10 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2 text-sm leading-relaxed">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <section className="flex max-w-[65ch] flex-col gap-2 border-t border-border pt-4 leading-relaxed">
+      <h2 className="font-label text-sm font-bold tracking-[0.08em] text-primary uppercase">
+        {title}
+      </h2>
       {children}
     </section>
   )

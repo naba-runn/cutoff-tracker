@@ -1,21 +1,15 @@
-"use client"
+// How the class's totals spread out, drawn as columns of OMR bubbles: one
+// column per 10-mark range, one bubble per submission (or per few, once a
+// column would get too tall; see lib/bubble-chart.ts). The class's bubbles
+// are pencil grey; in the range your total falls in, the top bubble is
+// yours, in the print colour.
+//
+// Plain HTML, no chart library. Screen readers get the same numbers as a
+// table instead of the picture.
 
-// Bar chart of how many students scored in each 10-mark range.
-// If the student has submitted, the bar containing their total is highlighted.
-
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart"
+import { Bubble } from "@/components/omr"
+import { bubbleColumns } from "@/lib/bubble-chart"
 import type { HistogramBucket } from "@/lib/stats"
-
-const chartConfig = {
-  count: { label: "Students" },
-} satisfies ChartConfig
 
 type MarksHistogramProps = {
   buckets: HistogramBucket[]
@@ -23,43 +17,71 @@ type MarksHistogramProps = {
 }
 
 export function MarksHistogram({ buckets, yourTotal }: MarksHistogramProps) {
-  // Recharts colours each bar using the `fill` field on its data item.
-  const data = buckets.map((b) => {
-    const isYours =
-      yourTotal !== null && yourTotal >= b.from && yourTotal <= b.to
-    return {
-      ...b,
-      fill: isYours ? "var(--primary)" : "var(--chart-2)",
-    }
-  })
+  const { perBubble, columns } = bubbleColumns(buckets, yourTotal)
 
   return (
-    <ChartContainer
-      config={chartConfig}
-      className="aspect-[4/3] w-full sm:aspect-video"
-    >
-      <BarChart data={data} margin={{ left: -20, right: 4, top: 8 }}>
-        <CartesianGrid vertical={false} />
-        <XAxis
-          dataKey="from" // label bars "0", "10", … to keep them short on phones
-          tickLine={false}
-          axisLine={false}
-          interval={0}
-        />
-        <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-        <ChartTooltip
-          cursor={false}
-          content={
-            <ChartTooltipContent
-              hideIndicator
-              labelFormatter={(_, payload) =>
-                `Total ${payload[0]?.payload.label}`
-              }
-            />
-          }
-        />
-        <Bar dataKey="count" radius={4} />
-      </BarChart>
-    </ChartContainer>
+    <figure className="flex flex-col gap-2">
+      <div aria-hidden="true">
+        <div className="flex h-44 items-end justify-between gap-1 border-b-2 border-primary pb-1.5">
+          {columns.map((column) => (
+            <div
+              key={column.from}
+              className="flex flex-1 flex-col-reverse items-center gap-[3px]"
+            >
+              {Array.from({ length: column.bubbles }, (_, i) => (
+                <Bubble
+                  key={i}
+                  fill={
+                    column.yours && i === column.bubbles - 1 ? "you" : "class"
+                  }
+                  className="h-2.5 w-full max-w-6"
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-between gap-1 pt-1 text-xs text-muted-foreground">
+          {columns.map((column) => (
+            <span key={column.from} className="flex-1 text-center">
+              {column.from}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <Bubble fill="class" className="h-2.5 w-5" />
+          {perBubble === 1 ? "1 submission" : `about ${perBubble} submissions`}
+        </span>
+        {yourTotal !== null && (
+          <span className="flex items-center gap-1.5">
+            <Bubble fill="you" className="h-2.5 w-5" />
+            You ({yourTotal})
+          </span>
+        )}
+      </figcaption>
+
+      <table className="sr-only">
+        <caption>Submissions in each range of totals</caption>
+        <thead>
+          <tr>
+            <th scope="col">Total</th>
+            <th scope="col">Submissions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {columns.map((column) => (
+            <tr key={column.from}>
+              <td>
+                {column.label}
+                {column.yours ? " (your range)" : ""}
+              </td>
+              <td>{column.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
   )
 }

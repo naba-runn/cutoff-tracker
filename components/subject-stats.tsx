@@ -12,6 +12,7 @@
 import { ChevronDown } from "lucide-react"
 
 import { MarksHistogram } from "@/components/marks-histogram"
+import { Bubble, FieldRow } from "@/components/omr"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
@@ -97,21 +98,18 @@ function NotEnoughYet({
   unlocks: string // what appears at the end, e.g. "the cutoffs"
 }) {
   const more = moreToUnlock(count, needed)
-  // A sliver of bar from the first submission, so "1 of 15" doesn't look
-  // like an empty track. 0 stays truly empty.
-  const percent = count === 0 ? 0 : Math.max((count / needed) * 100, 4)
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-2xl font-semibold tabular-nums">
-          {more} more to unlock
-        </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-2xl font-extrabold">{more} more to unlock</p>
+        <p className="text-sm text-pretty text-muted-foreground">
           {count} of {needed} submissions so far. Share this page with your
           class to unlock {unlocks} sooner.
         </p>
       </div>
+      {/* One bubble per submission needed, filled in as the class adds
+          theirs: the unlock counter as a row of the answer sheet. */}
       <div
         role="progressbar"
         aria-label="Submissions so far"
@@ -119,12 +117,16 @@ function NotEnoughYet({
         aria-valuemax={needed}
         aria-valuenow={count}
         aria-valuetext={`${count} of ${needed} submissions`}
-        className="h-2 overflow-hidden rounded-full bg-muted"
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${needed}, minmax(0, 1fr))` }}
       >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-          style={{ width: `${Math.min(percent, 100)}%` }}
-        />
+        {Array.from({ length: needed }, (_, i) => (
+          <Bubble
+            key={i}
+            fill={i < count ? "class" : "empty"}
+            className="h-3.5 w-full"
+          />
+        ))}
       </div>
       <ShareButton subjectName={subjectName} />
     </div>
@@ -190,17 +192,14 @@ function StatsView({
       <Tiles tiles={mainTiles} />
 
       <div>
-        <h3 className="mb-2 text-sm font-medium">Distribution of totals</h3>
+        <h3 className="mb-3 font-label text-sm font-bold tracking-[0.08em] text-primary uppercase">
+          How the class&apos;s totals spread
+        </h3>
         <MarksHistogram buckets={stats.histogram} yourTotal={yourTotal} />
-        {yourTotal !== null && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            The highlighted bar is the range your total falls in.
-          </p>
-        )}
       </div>
 
       <details className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
           More stats
           <ChevronDown
             aria-hidden="true"
@@ -210,14 +209,16 @@ function StatsView({
         <div className="flex flex-col gap-4 pt-2">
           <Tiles tiles={moreTiles} />
           {stats.extremesRounded && (
-            <p className="-mt-2 text-xs text-muted-foreground">
+            <p className="-mt-2 text-sm text-muted-foreground">
               Highest and lowest are rounded to the nearest 5 until there are{" "}
               {EXACT_EXTREMES_FROM} submissions, to protect individual students.
             </p>
           )}
           <div>
-            <h3 className="mb-2 text-sm font-medium">Percentiles</h3>
-            <ul className="divide-y rounded-lg border">
+            <h3 className="mb-2 font-label text-sm font-bold tracking-[0.08em] text-primary uppercase">
+              Percentiles
+            </h3>
+            <ul className="divide-y divide-border border-2 border-primary">
               {percentiles.map((p) => (
                 <li
                   key={p.label}
@@ -225,11 +226,9 @@ function StatsView({
                 >
                   <div>
                     <p className="text-sm">{p.label}</p>
-                    <p className="text-xs text-muted-foreground">{p.hint}</p>
+                    <p className="text-sm text-muted-foreground">{p.hint}</p>
                   </div>
-                  <p className="text-lg font-semibold tabular-nums">
-                    {p.value}
-                  </p>
+                  <p className="text-lg font-bold">{p.value}</p>
                 </li>
               ))}
             </ul>
@@ -237,26 +236,18 @@ function StatsView({
         </div>
       </details>
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Based on {stats.count} self-reported submissions; may lean high.
       </p>
     </div>
   )
 }
 
+// The headline numbers as a row of printed boxes (see components/omr.tsx).
 function Tiles({
   tiles,
 }: {
   tiles: { label: string; value: string | number }[]
 }) {
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {tiles.map((tile) => (
-        <div key={tile.label} className="rounded-lg bg-muted px-3 py-2">
-          <p className="text-xs text-muted-foreground">{tile.label}</p>
-          <p className="text-lg font-semibold tabular-nums">{tile.value}</p>
-        </div>
-      ))}
-    </div>
-  )
+  return <FieldRow fields={tiles} />
 }

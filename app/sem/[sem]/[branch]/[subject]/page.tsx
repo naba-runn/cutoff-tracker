@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation"
 
 import { LabCutoffs } from "@/components/lab-cutoffs"
 import { SemesterClosed } from "@/components/semester-closed"
-import { SiteCrumbs } from "@/components/site-wordmark"
+import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectPanel } from "@/components/subject-panel"
 import {
   SEMESTERS,
@@ -90,27 +90,36 @@ export default async function SubjectPage(
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <header className="flex flex-col items-start gap-2">
-        <SiteCrumbs
-          back={{
-            href: pickerHref(sem, branch),
-            label: `Sem ${sem} · ${branch.label}`,
-          }}
+    <main className="flex flex-1 flex-col gap-5 py-4 sm:py-6">
+      <div className="flex flex-col gap-3">
+        {/* The sheet's header: the site, then Semester / Branch / Credits
+            boxes. Semester and Branch link back to the picker. */}
+        <SheetHeader
+          fields={[
+            { label: "Semester", value: sem, href: pickerHref(sem) },
+            {
+              label: "Branch",
+              value: branch.label,
+              href: pickerHref(sem, branch),
+            },
+            { label: "Credits", value: subject.credits },
+          ]}
         />
-        <h1 className="text-2xl font-semibold">{subject.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          Semester {sem} · {branch.label} ·{" "}
-          {subject.code ? `${subject.code} · ` : ""}
-          {subject.credits} {subject.credits === 1 ? "credit" : "credits"}
-        </p>
-        {subject.unofficial && (
-          <p className="text-xs text-muted-foreground">
-            Unofficial list: this option comes from student posts, not an
-            official document, so it may be incomplete or out of date.
-          </p>
-        )}
-      </header>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.01em] text-balance">
+            {subject.name}
+          </h1>
+          {subject.code && (
+            <p className="text-sm text-muted-foreground">{subject.code}</p>
+          )}
+          {subject.unofficial && (
+            <p className="text-sm text-pretty text-muted-foreground">
+              Unofficial list: this option comes from student posts, not an
+              official document, so it may be incomplete or out of date.
+            </p>
+          )}
+        </div>
+      </div>
 
       {/* Only semesters in OPEN_SEMESTERS (lib/site-config.ts) take marks. */}
       {isSemesterOpen(sem) ? (

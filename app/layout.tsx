@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Barlow, Barlow_Condensed } from "next/font/google"
 
 import "./globals.css"
 import { SiteFooter } from "@/components/site-footer"
@@ -7,11 +7,21 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { siteUrl } from "@/lib/site-url"
 import { cn } from "@/lib/utils"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
-
-const fontMono = Geist_Mono({
+// Barlow: modelled on DIN, the lettering of printed forms, road signs and
+// answer sheets, so the site reads like the sheet it's drawn as. The
+// condensed cut is for the small labels inside boxes ("SEMESTER").
+// Both are downloaded at build time and served from this site. Barlow has
+// no variable version, so only the weights the site uses are loaded.
+const barlow = Barlow({
   subsets: ["latin"],
-  variable: "--font-mono",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+})
+
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-label",
 })
 
 // Defaults for every page. A page can set its own title: it's shown as
@@ -39,17 +49,21 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn(
         "antialiased",
-        fontMono.variable,
         "font-sans",
-        geist.variable
+        barlow.variable,
+        barlowCondensed.variable
       )}
     >
-      {/* A column as tall as the screen: each page's <main> grows to fill
-          it (flex-1), which keeps the footer at the bottom on short pages. */}
-      <body className="flex min-h-svh flex-col">
+      <body>
         <ThemeProvider>
-          {children}
-          <SiteFooter />
+          {/* The sheet: one column with timing marks down its edge
+              (.sheet in globals.css), as tall as the screen. Each page's
+              <main> grows to fill it (flex-1), which keeps the footer at
+              the bottom on short pages. */}
+          <div className="sheet flex min-h-svh flex-col">
+            {children}
+            <SiteFooter />
+          </div>
         </ThemeProvider>
       </body>
     </html>

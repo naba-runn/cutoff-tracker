@@ -1,11 +1,14 @@
-// The site's name and its small mark, plus the breadcrumb row that uses them.
+// The site's name and its small mark, and the sheet header that carries them
+// at the top of every page.
 //
 // Most students arrive on a subject page straight from a WhatsApp link, so
-// the top of every page says which site this is and links home. The mark is
-// three rising bars (marks) crossed by a line (a cutoff), with the line in
-// the accent colour.
+// the top of every page says which site this is, links home, and says it's
+// unofficial. The mark is three rising bars (marks) crossed by a line (a
+// cutoff), with the line in the print colour.
 
 import Link from "next/link"
+
+import { FieldRow, type Field } from "@/components/omr"
 
 export function SiteMark({ className = "size-4" }: { className?: string }) {
   return (
@@ -19,7 +22,6 @@ export function SiteMark({ className = "size-4" }: { className?: string }) {
         y="9"
         width="3.5"
         height="6"
-        rx="1"
         className="fill-muted-foreground"
       />
       <rect
@@ -27,7 +29,6 @@ export function SiteMark({ className = "size-4" }: { className?: string }) {
         y="5"
         width="3.5"
         height="10"
-        rx="1"
         className="fill-muted-foreground"
       />
       <rect
@@ -35,7 +36,6 @@ export function SiteMark({ className = "size-4" }: { className?: string }) {
         y="2"
         width="3.5"
         height="13"
-        rx="1"
         className="fill-muted-foreground"
       />
       <line
@@ -44,46 +44,43 @@ export function SiteMark({ className = "size-4" }: { className?: string }) {
         x2="16"
         y2="7"
         strokeWidth="2"
-        strokeLinecap="round"
         className="stroke-primary"
       />
     </svg>
   )
 }
 
-// "Cutoff Tracker / Sem 5 · IT": the name links home, the optional second
-// part links back up a level. Each link is at least 44px tall, so it's easy
-// to tap on a phone.
-export function SiteCrumbs({
-  back,
+// The printed header box at the top of the sheet: the name (linking home)
+// on the left, "Unofficial · anonymous" on the right. On the home page the
+// name is the page's <h1>. `fields` adds a row of boxes under it, e.g.
+// Semester / Branch / Credits on a subject page.
+export function SheetHeader({
+  isHome = false,
+  fields,
 }: {
-  back?: { href: string; label: string }
+  isHome?: boolean
+  fields?: Field[]
 }) {
-  return (
-    <nav
-      aria-label="Breadcrumb"
-      className="-my-2 flex items-center gap-2 text-sm"
+  const name = (
+    <Link
+      href="/"
+      className="inline-flex min-h-11 items-center gap-2 font-extrabold tracking-[0.04em] whitespace-nowrap text-primary uppercase hover:underline"
     >
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline"
-      >
-        <SiteMark />
-        Cutoff Tracker
-      </Link>
-      {back && (
-        <>
-          <span aria-hidden="true" className="text-muted-foreground">
-            /
-          </span>
-          <Link
-            href={back.href}
-            className="inline-flex min-h-11 items-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {back.label}
-          </Link>
-        </>
-      )}
-    </nav>
+      <SiteMark className="size-5" />
+      Cutoff Tracker
+    </Link>
+  )
+  return (
+    <header>
+      <div className="flex items-center justify-between gap-3 border-2 border-primary px-3">
+        {isHome ? <h1 className="text-base">{name}</h1> : name}
+        {/* Two unbreakable halves: on narrow phones it wraps at the dot. */}
+        <p className="print-label text-right">
+          <span className="whitespace-nowrap">Unofficial ·</span>{" "}
+          <span className="whitespace-nowrap">anonymous</span>
+        </p>
+      </div>
+      {fields && <FieldRow fields={fields} attached />}
+    </header>
   )
 }

@@ -65,8 +65,14 @@ export default async function Image({
   return card(subject.name, `Semester ${sem} · ${branch.label}`, statsLine)
 }
 
-// The image itself: dark, like the site. ImageResponse understands a subset
-// of HTML and CSS (every <div> with more than one child needs display: flex).
+// The image itself: a strip of the answer sheet, like the site (violet
+// print on paper, timing marks down the left edge). ImageResponse
+// understands a subset of HTML and CSS (every <div> with more than one child
+// needs display: flex).
+const PRINT = "#6441c2"
+const PAPER = "#fbfaff"
+const INK = "#1d1c22"
+
 function card(title: string, subtitle: string, statsLine: string) {
   return new ImageResponse(
     <div
@@ -74,44 +80,87 @@ function card(title: string, subtitle: string, statsLine: string) {
         width: "100%",
         height: "100%",
         display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        padding: 72,
-        background: "#0a0a0a",
-        color: "#fafafa",
+        background: PAPER,
+        color: INK,
         fontFamily: "sans-serif",
       }}
     >
-      <div style={{ display: "flex", fontSize: 32, color: "#a3a3a3" }}>
-        Cutoff Tracker · MIT Manipal
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div
-          style={{
-            display: "flex",
-            fontSize: title.length > 40 ? 64 : 80,
-            fontWeight: 700,
-            lineHeight: 1.1,
-          }}
-        >
-          {title}
-        </div>
-        <div style={{ display: "flex", fontSize: 36, color: "#a3a3a3" }}>
-          {subtitle}
-        </div>
-      </div>
+      {/* Timing marks */}
       <div
         style={{
           display: "flex",
-          alignSelf: "flex-start",
-          padding: "16px 28px",
-          borderRadius: 16,
-          background: "#262626",
-          fontSize: 40,
-          fontWeight: 600,
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: "40px 0 40px 28px",
         }}
       >
-        {statsLine}
+        {Array.from({ length: 12 }, (_, i) => (
+          <div key={i} style={{ width: 22, height: 9, background: INK }} />
+        ))}
+      </div>
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: "48px 64px 56px 40px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            border: `4px solid ${PRINT}`,
+            padding: "14px 24px",
+            color: PRINT,
+          }}
+        >
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 800 }}>
+            CUTOFF TRACKER
+          </div>
+          <div style={{ display: "flex", fontSize: 24, letterSpacing: 2 }}>
+            MIT MANIPAL · UNOFFICIAL
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div
+            style={{
+              display: "flex",
+              fontSize: title.length > 40 ? 62 : 78,
+              fontWeight: 800,
+              lineHeight: 1.1,
+            }}
+          >
+            {title}
+          </div>
+          <div style={{ display: "flex", fontSize: 34, color: "#5d5a69" }}>
+            {subtitle}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          {/* One filled bubble, like the site's chosen answers. */}
+          <div
+            style={{
+              width: 64,
+              height: 34,
+              borderRadius: 999,
+              background: PRINT,
+            }}
+          />
+          <div
+            style={{
+              display: "flex",
+              border: `4px solid ${PRINT}`,
+              padding: "12px 24px",
+              fontSize: 38,
+              fontWeight: 700,
+            }}
+          >
+            {statsLine}
+          </div>
+        </div>
       </div>
     </div>,
     {
