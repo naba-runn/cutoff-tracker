@@ -1,6 +1,8 @@
 // Turns a list of totals (e.g. [72, 81, 64, ...]) into aggregate statistics.
 // Plain functions with no database code, used by both the server and the browser.
 
+import type { Prediction } from "@/lib/prediction"
+
 // Below this many submissions we show nothing but the count. With only a few
 // entries, stats like "highest" would reveal individual students' marks.
 export const MIN_SUBMISSIONS = 15
@@ -23,10 +25,14 @@ export type SubjectStats = {
   histogram: HistogramBucket[]
 }
 
-// What GET /api/stats returns.
+// What GET /api/stats returns. `prediction` is the predicted grade cutoffs
+// (see lib/prediction.ts).
 export type StatsResponse =
   | { enough: false; count: number; needed: number }
-  | ({ enough: true } & SubjectStats & { extremesRounded: boolean })
+  | ({ enough: true } & SubjectStats & {
+        extremesRounded: boolean
+        prediction: Prediction
+      })
 
 // Rounds to 1 decimal place: 72.3456 → 72.3
 function round1(n: number): number {

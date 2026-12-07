@@ -141,7 +141,30 @@ Changes:
   subject, semester/branch, and "N submissions — avg X" or "N of 15 needed".
   Proper titles and descriptions. Tell me how to test the WhatsApp preview.
 
-2B [YOU] Submit own marks, get 3–4 friends to submit, post in section
+2B. Prediction ranges (moved here from Step 4C: it only needs marks, not
+grades, so it ships before launch)
+The grading rule (from a Desmos graph by u/Super382946,
+desmos.com/calculator/lpjvq1sdv4; credited on the page), per grade:
+  cutoff = ceil(min(hi, max(lo, mean + k × sd)))
+  A+: k=2.0,  lo=75, hi=90      C: k=-0.7, lo=51, hi=66
+  A:  k=1.1,  lo=67, hi=82      D: k=-1.6, lo=43, hi=58
+  B:  k=0.2,  lo=59, hi=74      E: k=-2.5, lo=35, hi=50
+  below E = F
+mean and sd = the class's mean and population standard deviation of totals.
+- lib/prediction.ts: cutoffs(mean, sd) as a pure function, plus a bootstrap
+  (1000 resamples of the totals → 10th–90th percentile range per cutoff)
+  with a seeded random generator.
+- /api/stats returns the predicted ranges (aggregates only), only when
+  count >= MIN_SUBMISSIONS.
+- Subject page: "Predicted cutoffs" table (grade, likely range), confidence
+  label from sample size (low/medium/high), the user's predicted grade
+  range from their saved total, a "How this works" section, and the note
+  "Unofficial estimate based on self-reported marks; people who did well
+  submit more often, so cutoffs may be overestimated."
+- Tests: worked example (mean 57, sd 13 → A+ 83), clamps at both ends,
+  ceil behaviour, bootstrap determinism with a fixed seed.
+
+2C [YOU] Submit own marks, get 3–4 friends to submit, post in section
 groups one subject at a time, watch production data for a few days.
 
 ## Step 3 — Polish
@@ -149,7 +172,8 @@ groups one subject at a time, watch production data for a few days.
 3A. Replace the template README: the problem, a Mermaid architecture
 diagram, how stats, rounding, outliers and privacy thresholds work,
 anti-spam design and limits, tech choices and why, dev/prod database
-setup, local setup, credit to PixelHalide/rankpredictor for subject data.
+setup, local setup, credit to PixelHalide/rankpredictor for subject data
+and to u/Super382946 for the grading rule (Desmos graph).
 
 3B. (Optional, only if I ask) Faultline error monitoring integration.
 
@@ -174,6 +198,10 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
   requests currently stop with "Saving grades isn't available yet." 4A
   replaces that with: validate the grade, require an existing row for
   this browser/session/subject, and update its final_grade.
+- Check the grading rule (Step 2B) against real grades: for each subject
+  with enough grades, compare the grade the rule predicts from each
+  student's total with the grade they reported, and show how often it
+  matched (privately, e.g. a script or an admin-only report at first).
 
 4B. Learned cutoffs
 - lib/cutoffs.ts: from (total, final_grade) pairs, for each boundary find
@@ -181,18 +209,10 @@ setup, local setup, credit to PixelHalide/rankpredictor for subject data.
   lower grade; report the cutoff as that range. Only report if ≥5 people
   have each of the two grades.
 - "Past cutoffs" section on subject pages for previous sessions.
+- Compare learned cutoffs with what the rule (Step 2B) predicted for that
+  session, and show how far off the prediction was. If it's consistently
+  off, adjust the rule's k/lo/hi values (with the evidence in the PR).
 - Tests incl. overlapping ranges.
-
-4C. Prediction ranges
-[YOU] Before this step, tell Claude the college's grading rule.
-- lib/prediction.ts: the rule as a pure function.
-- Bootstrap: resample current submissions 1000×, apply the rule, report
-  the 10th–90th percentile range per cutoff.
-- Confidence label from sample size (low/medium/high).
-- If a past session has learned cutoffs, show how far the prediction was
-  from reality.
-- "How this works" section explaining the method simply.
-- Tests for lib/prediction.ts.
 
 ## Running the site [YOU]
 Nothing is worked out from the date. lib/site-config.ts holds three

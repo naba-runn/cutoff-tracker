@@ -8,8 +8,9 @@
 import { useEffect, useState } from "react"
 
 import { MarksHistogram } from "@/components/marks-histogram"
+import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { ShareButton } from "@/components/share-button"
-import { EXACT_EXTREMES_FROM, type PrivateStats } from "@/lib/privacy"
+import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
 import type { StatsResponse } from "@/lib/stats"
 
 type SubjectStatsProps = {
@@ -22,6 +23,9 @@ type SubjectStatsProps = {
 }
 
 type Loaded = { data: StatsResponse } | { error: true }
+
+// The response once a subject has enough submissions to show stats.
+type EnoughStats = Extract<StatsResponse, { enough: true }>
 
 export function SubjectStats({
   sem,
@@ -118,7 +122,7 @@ function StatsView({
   stats,
   yourTotal,
 }: {
-  stats: PrivateStats
+  stats: EnoughStats
   yourTotal: number | null
 }) {
   // While there are few submissions the server rounds highest/lowest to the
@@ -201,6 +205,8 @@ function StatsView({
           ))}
         </ul>
       </div>
+
+      <PredictedCutoffs prediction={stats.prediction} yourTotal={yourTotal} />
 
       <p className="text-xs text-muted-foreground">
         Based on {stats.count} self-reported submissions; may lean high.
