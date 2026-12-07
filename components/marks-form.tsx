@@ -362,8 +362,10 @@ export function MarksForm({
           ? // The server replied, but showing the result went wrong. The
             // entry may well be saved: reloading shows the saved form.
             "Something went wrong showing your result. Reload the page to check your entry."
-          : // fetch() itself failed: usually no internet connection.
-            "Couldn't reach the server. Check your connection and try again.",
+          : // fetch() itself failed: no connection, or an ad blocker /
+            // VPN stopped the request before it left the phone (seen in
+            // testing: an ad blocker blocked the submit but not the page).
+            "Couldn't send your marks. If you use an ad blocker or VPN, pause it for this site and try again. Otherwise, check your connection.",
       })
     } finally {
       // The token has been used up either way: get a fresh one for next time.
