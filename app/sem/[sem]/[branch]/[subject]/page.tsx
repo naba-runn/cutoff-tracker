@@ -1,11 +1,10 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 
 import { LabCutoffs } from "@/components/lab-cutoffs"
 import { SemesterClosed } from "@/components/semester-closed"
+import { SiteCrumbs } from "@/components/site-wordmark"
 import { SubjectPanel } from "@/components/subject-panel"
-import { Button } from "@/components/ui/button"
 import {
   SEMESTERS,
   findBranch,
@@ -85,14 +84,12 @@ export default async function SubjectPage(
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col items-start gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href={pickerHref(sem, branch)} />}
-        >
-          ← {branch.label}
-        </Button>
+        <SiteCrumbs
+          back={{
+            href: pickerHref(sem, branch),
+            label: `Sem ${sem} · ${branch.label}`,
+          }}
+        />
         <h1 className="text-2xl font-semibold">{subject.name}</h1>
         <p className="text-sm text-muted-foreground">
           Semester {sem} · {branch.label} ·{" "}

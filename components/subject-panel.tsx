@@ -91,6 +91,7 @@ export function SubjectPanel({
             sem={sem}
             branch={branch}
             subject={subject}
+            subjectName={subjectName}
             structure={structure}
             saved={initial.saved}
             onSubmitted={handleSubmitted}
@@ -115,6 +116,7 @@ export function SubjectPanel({
             branch={branch}
             subject={subject}
             subjectName={subjectName}
+            structure={structure}
             refreshKey={refreshKey}
             yourTotal={saved?.savedTotal ?? null}
           />

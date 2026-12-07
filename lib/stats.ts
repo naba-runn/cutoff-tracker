@@ -7,6 +7,12 @@ import type { Prediction } from "@/lib/prediction"
 // entries, stats like "highest" would reveal individual students' marks.
 export const MIN_SUBMISSIONS = 15
 
+// How many more submissions a subject needs before its stats unlock, for
+// copy like "13 more to unlock". Never below 0.
+export function moreToUnlock(count: number, needed = MIN_SUBMISSIONS): number {
+  return Math.max(needed - count, 0)
+}
+
 export type HistogramBucket = {
   label: string // e.g. "70–79"
   from: number

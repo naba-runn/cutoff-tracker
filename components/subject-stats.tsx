@@ -1,7 +1,7 @@
 "use client"
 
 // Loads GET /api/stats for one subject and shows either:
-//   - "X of 15 submissions needed" + a share button, or
+//   - "13 more to unlock" + a progress bar + a share button, or
 //   - the stats and a histogram.
 // It reloads whenever `refreshKey` changes (the panel bumps it after a submit).
 
@@ -10,14 +10,16 @@ import { useEffect, useState } from "react"
 import { MarksHistogram } from "@/components/marks-histogram"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { ShareButton } from "@/components/share-button"
+import type { Structure } from "@/lib/marks"
 import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
-import type { StatsResponse } from "@/lib/stats"
+import { moreToUnlock, type StatsResponse } from "@/lib/stats"
 
 type SubjectStatsProps = {
   sem: number
   branch: string
   subject: string
   subjectName: string // e.g. "Data Structures", for the share message
+  structure: Structure // labs unlock class stats; theory also unlocks cutoffs
   refreshKey: number
   yourTotal: number | null // set once this student has submitted
 }
@@ -32,6 +34,7 @@ export function SubjectStats({
   branch,
   subject,
   subjectName,
+  structure,
   refreshKey,
   yourTotal,
 }: SubjectStatsProps) {
@@ -80,37 +83,54 @@ export function SubjectStats({
         count={stats.count}
         needed={stats.needed}
         subjectName={subjectName}
+        unlocks={structure === "lab" ? "the class stats" : "the cutoffs"}
       />
     )
   }
   return <StatsView stats={stats} yourTotal={yourTotal} />
 }
 
+// Before a subject has MIN_SUBMISSIONS entries: how many more it needs, a
+// progress bar, and the share button that gets it there.
 function NotEnoughYet({
   count,
   needed,
   subjectName,
+  unlocks,
 }: {
   count: number
   needed: number
   subjectName: string
+  unlocks: string // what appears at the end, e.g. "the cutoffs"
 }) {
+  const more = moreToUnlock(count, needed)
+  // A sliver of bar from the first submission, so "1 of 15" doesn't look
+  // like an empty track. 0 stays truly empty.
+  const percent = count === 0 ? 0 : Math.max((count / needed) * 100, 4)
+
   return (
     <div className="flex flex-col gap-4">
       <div>
         <p className="text-2xl font-semibold tabular-nums">
-          {count} of {needed}
+          {more} more to unlock
         </p>
         <p className="text-sm text-muted-foreground">
-          submissions needed before stats are shown. Share this page with your
-          classmates to get there faster.
+          {count} of {needed} submissions so far. Share this page with your
+          class to unlock {unlocks} sooner.
         </p>
       </div>
-      {/* Progress bar */}
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
+      <div
+        role="progressbar"
+        aria-label="Submissions so far"
+        aria-valuemin={0}
+        aria-valuemax={needed}
+        aria-valuenow={count}
+        aria-valuetext={`${count} of ${needed} submissions`}
+        className="h-2 overflow-hidden rounded-full bg-muted"
+      >
         <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${Math.min(count / needed, 1) * 100}%` }}
+          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+          style={{ width: `${Math.min(percent, 100)}%` }}
         />
       </div>
       <ShareButton subjectName={subjectName} />

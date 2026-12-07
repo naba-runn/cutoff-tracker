@@ -17,6 +17,7 @@ import { cookies } from "next/headers"
 import Link from "next/link"
 
 import { PickerScroll } from "@/components/picker-scroll"
+import { SiteMark } from "@/components/site-wordmark"
 import { SubjectList } from "@/components/subject-list"
 import {
   CYCLES,
@@ -67,7 +68,10 @@ export default async function HomePage(props: PageProps<"/">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Cutoff Tracker</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+          <SiteMark className="size-6" />
+          Cutoff Tracker
+        </h1>
         <p className="text-sm text-muted-foreground">
           MIT Manipal · Anonymous marks, estimated grade cutoffs.
         </p>

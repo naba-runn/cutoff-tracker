@@ -24,9 +24,11 @@
 // not from <Script onReady>: onReady can be skipped when the script finished
 // loading before React hydrated the page, and then nothing would ever render.
 
+import { Check } from "lucide-react"
 import Script from "next/script"
 import { useEffect, useRef, useState } from "react"
 
+import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -49,6 +51,7 @@ import {
   type Structure,
 } from "@/lib/marks"
 import type { SavedSubmission } from "@/lib/saved-submission"
+import { MIN_SUBMISSIONS } from "@/lib/stats"
 import {
   TURNSTILE_POLL_MS,
   TURNSTILE_TIMEOUT_MS,
@@ -99,19 +102,22 @@ const TOGGLE_ITEM =
 type Status =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "success"; wasUpdate: boolean }
+  // count: the subject's submissions now, yours included (null if unknown)
+  | { kind: "success"; wasUpdate: boolean; count: number | null }
   | { kind: "error"; message: string }
 
 // What POST /api/submit sends back after saving.
 type SubmitResponse = {
   total: number // the total that was saved, after rounding up
   percentile: number | null // % of other submissions below yours (null if < 15)
+  count: number | null // the subject's submissions now, yours included
 }
 
 type MarksFormProps = {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "data-structures"
+  subjectName: string // e.g. "Data Structures", for the share message
   structure: Structure // theory or lab: decides which boxes to show
   saved: SavedSubmission | null // what this browser submitted before, if anything
   onSubmitted: (saved: SavedSubmission) => void
@@ -121,6 +127,7 @@ export function MarksForm({
   sem,
   branch,
   subject,
+  subjectName,
   structure,
   saved,
   onSubmitted,
@@ -303,7 +310,11 @@ export function MarksForm({
 
       if (response.ok) {
         const result: SubmitResponse = await response.json()
-        setStatus({ kind: "success", wasUpdate: alreadySubmitted })
+        setStatus({
+          kind: "success",
+          wasUpdate: alreadySubmitted,
+          count: result.count,
+        })
         setAlreadySubmitted(true)
         onSubmitted({
           mode,
@@ -485,8 +496,12 @@ export function MarksForm({
         </FieldGroup>
       )}
 
+      {/* Right after a successful save, the next thing to do is share (or
+          nothing), so this button steps back to an outline. It fills in again
+          as soon as the student changes a mark. */}
       <Button
         type="submit"
+        variant={status.kind === "success" ? "outline" : "default"}
         className="h-11 w-full text-base"
         disabled={status.kind === "sending"}
       >
@@ -499,16 +514,43 @@ export function MarksForm({
             : "Submit anonymously"}
       </Button>
 
-      {status.kind === "success" && (
-        <p
-          role="status"
-          className="rounded-lg bg-muted px-4 py-3 text-center text-sm"
-        >
-          {status.wasUpdate
-            ? "✓ Updated. Your earlier entry was replaced."
-            : "✓ Thanks! Your marks were saved."}
-        </p>
-      )}
+      {status.kind === "success" &&
+        (status.count !== null && status.count < MIN_SUBMISSIONS ? (
+          // Not enough submissions for stats yet: this is the moment the
+          // student most wants them, so ask them to share right here.
+          <div
+            role="status"
+            className="flex flex-col gap-3 rounded-lg bg-muted px-4 py-3 text-center text-sm"
+          >
+            <p>
+              <strong>
+                <Check
+                  aria-hidden="true"
+                  className="mr-1 inline size-4 align-[-0.125em]"
+                />
+                {status.wasUpdate ? "Updated" : "Saved"} · {status.count} of{" "}
+                {MIN_SUBMISSIONS}
+              </strong>
+              <br />
+              Share to unlock the{" "}
+              {structure === "lab" ? "class stats" : "cutoffs"}
+            </p>
+            <ShareButton subjectName={subjectName} variant="default" />
+          </div>
+        ) : (
+          <p
+            role="status"
+            className="rounded-lg bg-muted px-4 py-3 text-center text-sm"
+          >
+            <Check
+              aria-hidden="true"
+              className="mr-1 inline size-4 align-[-0.125em]"
+            />
+            {status.wasUpdate
+              ? "Updated. Your earlier entry was replaced."
+              : "Thanks! Your marks were saved."}
+          </p>
+        ))}
       {status.kind !== "error" && turnstileProblem(turnstileState) && (
         <p role="alert" className="text-center text-sm text-destructive">
           {turnstileProblem(turnstileState)}

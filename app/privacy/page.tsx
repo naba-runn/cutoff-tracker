@@ -2,9 +2,8 @@
 // Keep it in step with what the code actually does: if you start saving
 // something new, add it here.
 import type { Metadata } from "next"
-import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
+import { SiteCrumbs } from "@/components/site-wordmark"
 import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 
@@ -17,14 +16,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col items-start gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/" />}
-        >
-          ← Home
-        </Button>
+        <SiteCrumbs />
         <h1 className="text-2xl font-semibold">Privacy</h1>
         <p className="text-sm text-muted-foreground">
           Short version: no accounts, no names, and only totals across all
