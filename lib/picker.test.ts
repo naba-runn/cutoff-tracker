@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  branchRows,
+  firstYearHref,
   lastPickToSave,
   parsePickerParams,
   parseSavedPick,
@@ -20,11 +20,16 @@ describe("parsePickerParams", () => {
     expect(parsePickerParams({ sem: "5", branch: "it" })).toEqual({
       sem: 5,
       branch: it5,
+      cycle: null,
     })
   })
 
   it("reads a semester alone", () => {
-    expect(parsePickerParams({ sem: "3" })).toEqual({ sem: 3, branch: null })
+    expect(parsePickerParams({ sem: "3" })).toEqual({
+      sem: 3,
+      branch: null,
+      cycle: null,
+    })
   })
 
   it("ignores semesters that aren't exactly 1–8", () => {
@@ -32,6 +37,7 @@ describe("parsePickerParams", () => {
       expect(parsePickerParams({ sem, branch: "it" })).toEqual({
         sem: null,
         branch: null,
+        cycle: null,
       })
     }
   })
@@ -41,6 +47,7 @@ describe("parsePickerParams", () => {
     expect(parsePickerParams({ sem: "5", branch: ["it", "cce"] })).toEqual({
       sem: 5,
       branch: null,
+      cycle: null,
     })
   })
 
@@ -48,6 +55,7 @@ describe("parsePickerParams", () => {
     expect(parsePickerParams({ sem: "5", branch: "xyz" })).toEqual({
       sem: 5,
       branch: null,
+      cycle: null,
     })
     // Slugs are lowercase only.
     expect(parsePickerParams({ sem: "5", branch: "IT" }).branch).toBeNull()
@@ -59,6 +67,7 @@ describe("parsePickerParams", () => {
     expect(parsePickerParams({ branch: "it" })).toEqual({
       sem: null,
       branch: null,
+      cycle: null,
     })
   })
 })
@@ -121,6 +130,7 @@ describe("resolvePick", () => {
       sem: 5,
       branch: it5,
       restored: true,
+      cycle: null,
     })
   })
 
@@ -129,11 +139,13 @@ describe("resolvePick", () => {
       sem: null,
       branch: null,
       restored: false,
+      cycle: null,
     })
     expect(resolvePick({ sem: "5", change: "1" }, "5:it")).toEqual({
       sem: 5,
       branch: null,
       restored: false,
+      cycle: null,
     })
   })
 
@@ -142,6 +154,7 @@ describe("resolvePick", () => {
       sem: 3,
       branch: null,
       restored: false,
+      cycle: null,
     })
     expect(resolvePick({ sem: "6", branch: "cce" }, "5:it").branch?.slug).toBe(
       "cce"
@@ -154,6 +167,7 @@ describe("resolvePick", () => {
         sem: null,
         branch: null,
         restored: false,
+        cycle: null,
       })
     }
   })
@@ -173,28 +187,64 @@ describe("pickerHref", () => {
     expect(parsePickerParams(Object.fromEntries(query))).toEqual({
       sem: 5,
       branch: it5,
+      cycle: null,
     })
   })
 })
 
-describe("branchRows", () => {
-  it("semesters 1–2 are a stream × cycle grid", () => {
-    const rows = branchRows(1)
-    expect(rows.map((r) => r.label)).toEqual(["CS", "Non-CS"])
-    expect(
-      rows.map((r) =>
-        r.branches.map((b) => `${b.branch.slug}=${b.buttonLabel}`)
-      )
-    ).toEqual([
-      ["cs-phy=Physics cycle", "cs-chm=Chemistry cycle"],
-      ["noncs-phy=Physics cycle", "noncs-chm=Chemistry cycle"],
-    ])
+describe("semesters 1–2: cycle then stream", () => {
+  const csPhy = findBranch(1, "cs-phy")!
+
+  it("reads ?cycle= in semesters 1–2 only", () => {
+    expect(parsePickerParams({ sem: "1", cycle: "phy" })).toEqual({
+      sem: 1,
+      branch: null,
+      cycle: "phy",
+    })
+    expect(parsePickerParams({ sem: "2", cycle: "chm" }).cycle).toBe("chm")
+    expect(parsePickerParams({ sem: "5", cycle: "phy" }).cycle).toBeNull()
   })
 
-  it("other semesters are one list of branches", () => {
-    const rows = branchRows(5)
-    expect(rows).toHaveLength(1)
-    expect(rows[0].label).toBeNull()
-    expect(rows[0].branches.map((b) => b.branch.slug)).toContain("it")
+  it("ignores an invalid or repeated cycle", () => {
+    for (const cycle of ["bio", "PHY", "", ["phy", "chm"]]) {
+      expect(parsePickerParams({ sem: "1", cycle }).cycle).toBeNull()
+    }
+  })
+
+  it("takes the cycle from the branch, which wins over ?cycle=", () => {
+    expect(parsePickerParams({ sem: "1", branch: "cs-phy" })).toEqual({
+      sem: 1,
+      branch: csPhy,
+      cycle: "phy",
+    })
+    expect(
+      parsePickerParams({ sem: "1", branch: "cs-phy", cycle: "chm" }).cycle
+    ).toBe("phy")
+  })
+
+  it("restores the cycle with a saved first-year pick", () => {
+    expect(resolvePick({}, "1:noncs-chm")).toMatchObject({
+      sem: 1,
+      cycle: "chm",
+      restored: true,
+    })
+  })
+
+  it("cycle and stream buttons lead to the right URLs", () => {
+    // Only a cycle so far.
+    expect(firstYearHref(1, "phy", null)).toBe("/?sem=1&cycle=phy")
+    // Both: the full pick, which the cookie and old links use.
+    expect(firstYearHref(1, "phy", "cs")).toBe("/?sem=1&branch=cs-phy")
+    expect(firstYearHref(2, "chm", "noncs")).toBe("/?sem=2&branch=noncs-chm")
+  })
+
+  it("a cycle alone doesn't set the cookie", () => {
+    expect(lastPickToSave({ sem: "1", cycle: "phy" })).toBeNull()
+    expect(lastPickToSave({ sem: "1", branch: "cs-phy" })).toBe("1:cs-phy")
+  })
+
+  it("pickerHref keeps ?cycle= only without a branch", () => {
+    expect(pickerHref(1, null, { cycle: "chm" })).toBe("/?sem=1&cycle=chm")
+    expect(pickerHref(1, csPhy, { cycle: "chm" })).toBe("/?sem=1&branch=cs-phy")
   })
 })

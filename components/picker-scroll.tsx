@@ -5,7 +5,7 @@
 // the step, e.g. "branches-5", so a new step means a new scroll.
 //
 // It doesn't scroll on the first page load: a shared /?sem=5&branch=it link
-// should open at the top, with the chips and the list just below.
+// should open at the top, with the picker and the list below it.
 import { useEffect, useRef } from "react"
 
 // Survives client-side navigations (the module isn't reloaded), so only the
