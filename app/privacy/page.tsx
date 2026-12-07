@@ -9,7 +9,7 @@ import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 
 export const metadata: Metadata = {
-  title: "Privacy · Cutoff Tracker",
+  title: "Privacy",
   description: "What Cutoff Tracker collects, and what it shows.",
 }
 

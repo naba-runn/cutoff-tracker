@@ -16,6 +16,7 @@ type SubjectStatsProps = {
   sem: number
   branch: string
   subject: string
+  subjectName: string // e.g. "Data Structures", for the share message
   refreshKey: number
   yourTotal: number | null // set once this student has submitted
 }
@@ -26,6 +27,7 @@ export function SubjectStats({
   sem,
   branch,
   subject,
+  subjectName,
   refreshKey,
   yourTotal,
 }: SubjectStatsProps) {
@@ -69,12 +71,26 @@ export function SubjectStats({
 
   const stats = loaded.data
   if (!stats.enough) {
-    return <NotEnoughYet count={stats.count} needed={stats.needed} />
+    return (
+      <NotEnoughYet
+        count={stats.count}
+        needed={stats.needed}
+        subjectName={subjectName}
+      />
+    )
   }
   return <StatsView stats={stats} yourTotal={yourTotal} />
 }
 
-function NotEnoughYet({ count, needed }: { count: number; needed: number }) {
+function NotEnoughYet({
+  count,
+  needed,
+  subjectName,
+}: {
+  count: number
+  needed: number
+  subjectName: string
+}) {
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -93,7 +109,7 @@ function NotEnoughYet({ count, needed }: { count: number; needed: number }) {
           style={{ width: `${Math.min(count / needed, 1) * 100}%` }}
         />
       </div>
-      <ShareButton />
+      <ShareButton subjectName={subjectName} />
     </div>
   )
 }
