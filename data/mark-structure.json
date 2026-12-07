@@ -1,0 +1,11 @@
+{
+  "theory": [
+    { "key": "internal", "label": "Internal", "max": 20 },
+    { "key": "midsem", "label": "Mid-sem", "max": 30 },
+    { "key": "endsem", "label": "End-sem", "max": 50 }
+  ],
+  "lab": [
+    { "key": "internal", "label": "Internal", "max": 60 },
+    { "key": "endsem", "label": "End-sem", "max": 40 }
+  ]
+}

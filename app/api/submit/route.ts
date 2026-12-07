@@ -3,12 +3,14 @@
 // The browser sends JSON like:
 //   { sem: 3, branch: "cs", subject: "data-structures", browserId: "<uuid>",
 //     mode: "breakdown", internal: 17.5, midsem: 24, endsem: 38.5 }
+// (lab subjects send no midsem: internal is out of 60, end-sem out of 40),
 // or, for total-only:
 //   { sem: 3, branch: "cs", subject: "data-structures", browserId: "<uuid>",
 //     mode: "total", total: 80.2 }
 //
 // Nothing the browser sends is trusted: every value is checked again here,
-// rounding is redone here, and the total is computed here.
+// rounding is redone here, and the total is computed here. Whether a
+// subject is theory or lab is decided here from its name, never by the browser.
 // The response never contains other students' data. On success it's
 //   { ok: true, total: 82, percentile: 64 }
 // where `percentile` is the % of other submissions below yours, or null
@@ -27,11 +29,12 @@
 // students share one IP.
 
 import {
-  COMPONENTS,
   TOTAL_MAX,
-  breakdownTotal,
+  checkBreakdown,
   isValidMark,
   roundUp,
+  structureFor,
+  type Structure,
 } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 import { entryClosedReason, getCurrentSession } from "@/lib/session"
@@ -90,25 +93,23 @@ export async function POST(request: Request) {
     return badRequest("Invalid browser ID.")
   }
 
-  // 5. Check the marks and round them up.
+  // 5. Check the marks and round them up. A breakdown is checked against
+  //    the subject's structure: theory (20/30/50) or lab (60/40, no mid-sem).
+  //    `structure` stays null for total-only, since there's no breakdown.
   let internal: number | null = null
   let midsem: number | null = null
   let endsem: number | null = null
+  let structure: Structure | null = null
   let total: number
 
   if (body.mode === "breakdown") {
-    const rounded: Record<string, number> = {}
-    for (const c of COMPONENTS) {
-      const value = body[c.key]
-      if (typeof value !== "number" || !isValidMark(value, c.max)) {
-        return badRequest(`${c.label} must be a number between 0 and ${c.max}.`)
-      }
-      rounded[c.key] = roundUp(value) // round each component first…
-    }
-    internal = rounded.internal
-    midsem = rounded.midsem
-    endsem = rounded.endsem
-    total = breakdownTotal({ internal, midsem, endsem }) // …then add them up
+    structure = structureFor(subject.name)
+    const result = checkBreakdown(structure, body)
+    if (!result.ok) return badRequest(result.error)
+    internal = result.marks.internal
+    midsem = result.marks.midsem // null for lab subjects
+    endsem = result.marks.endsem
+    total = result.total
   } else if (body.mode === "total") {
     const value = body.total
     if (typeof value !== "number" || !isValidMark(value, TOTAL_MAX)) {
@@ -142,6 +143,7 @@ export async function POST(request: Request) {
       semester: sem,
       branch: branch.slug,
       subject: subject.slug,
+      structure,
       internal,
       midsem,
       endsem,

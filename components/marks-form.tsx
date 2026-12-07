@@ -3,7 +3,9 @@
 // The form where a student enters their marks for one subject.
 //
 // Two ways to enter marks (switch with one tap on the toggle at the top):
-//   - "breakdown": internal (/20) + mid-sem (/30) + end-sem (/50)
+//   - "breakdown": the subject's components, which depend on its structure:
+//       theory: internal (/20) + mid-sem (/30) + end-sem (/50)
+//       lab:    internal (/60) + end-sem (/40), no separate mid-sem
 //   - "total":     just the final total (/100)
 //
 // Every mark is rounded UP to a whole number (see lib/marks.ts). The rounding
@@ -37,13 +39,14 @@ import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { getBrowserId } from "@/lib/browser-id"
 import {
-  COMPONENTS,
+  MARK_STRUCTURES,
   TOTAL_MAX,
   breakdownTotal,
   roundUp,
   validateMarkText,
   type ComponentKey,
   type Mode,
+  type Structure,
 } from "@/lib/marks"
 import type { SavedSubmission } from "@/lib/saved-submission"
 import {
@@ -102,6 +105,7 @@ type MarksFormProps = {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "data-structures"
+  structure: Structure // theory or lab: decides which boxes to show
   saved: SavedSubmission | null // what this browser submitted before, if anything
   onSubmitted: (saved: SavedSubmission) => void
 }
@@ -110,9 +114,13 @@ export function MarksForm({
   sem,
   branch,
   subject,
+  structure,
   saved,
   onSubmitted,
 }: MarksFormProps) {
+  // The boxes to show in breakdown mode, e.g. Internal /60 and End-sem /40.
+  const components = MARK_STRUCTURES[structure]
+
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "breakdown")
 
   // Values are kept as the raw text the student typed, and each mode keeps its
@@ -214,26 +222,24 @@ export function MarksForm({
     if (status.kind !== "sending") setStatus({ kind: "idle" })
   }
 
-  const errors: Record<ComponentKey, string | null> = {
-    internal: validateMarkText(marks.internal, 20),
-    midsem: validateMarkText(marks.midsem, 30),
-    endsem: validateMarkText(marks.endsem, 50),
+  // For each component this subject has: an error message (null if the
+  // value is fine) and the value rounded UP to a whole number (null if it
+  // isn't valid yet).
+  const errors: Partial<Record<ComponentKey, string | null>> = {}
+  const rounded: Partial<Record<ComponentKey, number | null>> = {}
+  for (const c of components) {
+    errors[c.key] = validateMarkText(marks[c.key], c.max)
+    rounded[c.key] =
+      errors[c.key] === null ? roundUp(Number(marks[c.key])) : null
   }
   const totalError = validateMarkText(total, TOTAL_MAX)
-
-  // Each component rounded UP to a whole number (null if not valid yet).
-  const rounded: Record<ComponentKey, number | null> = {
-    internal: errors.internal === null ? roundUp(Number(marks.internal)) : null,
-    midsem: errors.midsem === null ? roundUp(Number(marks.midsem)) : null,
-    endsem: errors.endsem === null ? roundUp(Number(marks.endsem)) : null,
-  }
 
   // Live total for the breakdown: adds up the rounded values that are valid so far.
   const liveTotal = breakdownTotal(rounded)
 
   // A decimal total is rounded up (null if not valid yet).
   const totalRoundedUp = totalError === null ? roundUp(Number(total)) : null
-  const breakdownComplete = COMPONENTS.every((c) => errors[c.key] === null)
+  const breakdownComplete = components.every((c) => errors[c.key] === null)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -241,7 +247,11 @@ export function MarksForm({
 
     // Don't send anything until every field in the current mode is valid.
     if (mode === "breakdown" && !breakdownComplete) {
-      setTouched((t) => ({ ...t, internal: true, midsem: true, endsem: true }))
+      setTouched((t) => {
+        const all = { ...t }
+        for (const c of components) all[c.key] = true
+        return all
+      })
       return
     }
     if (mode === "total" && totalError !== null) {
@@ -250,14 +260,14 @@ export function MarksForm({
     }
 
     // Send the numbers as typed; the server checks and rounds them itself.
-    const marksToSend =
-      mode === "breakdown"
-        ? {
-            internal: Number(marks.internal),
-            midsem: Number(marks.midsem),
-            endsem: Number(marks.endsem),
-          }
-        : { total: Number(total) }
+    // In breakdown mode, only the components this subject has (no midsem
+    // for labs).
+    const marksToSend: Record<string, number> = {}
+    if (mode === "breakdown") {
+      for (const c of components) marksToSend[c.key] = Number(marks[c.key])
+    } else {
+      marksToSend.total = Number(total)
+    }
 
     // The bot check hasn't finished yet (or failed): nothing to send.
     if (turnstileToken === null) {
@@ -353,7 +363,7 @@ export function MarksForm({
 
       {mode === "breakdown" ? (
         <FieldGroup>
-          {COMPONENTS.map((c) => {
+          {components.map((c) => {
             const error = touched[c.key] ? errors[c.key] : null
             const value = rounded[c.key]
             // Only mention rounding when it actually changes the number.
@@ -379,6 +389,11 @@ export function MarksForm({
                   onBlur={() => setTouched({ ...touched, [c.key]: true })}
                   aria-invalid={error !== null}
                 />
+                {structure === "lab" && c.key === "internal" && (
+                  <FieldDescription>
+                    Lab mid-sem is included in internal
+                  </FieldDescription>
+                )}
                 {wasRounded && (
                   <FieldDescription>Counts as {value}</FieldDescription>
                 )}

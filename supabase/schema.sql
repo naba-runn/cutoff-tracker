@@ -9,9 +9,17 @@ create table public.submissions (
   branch      text     not null,  -- branch slug, e.g. 'cs'
   subject     text     not null,  -- subject slug, e.g. 'data-structures'
 
+  -- How the breakdown is split (see lib/marks.ts and data/mark-structure.json):
+  --   'theory' = internal 20 + mid-sem 30 + end-sem 50
+  --   'lab'    = internal 60 + end-sem 40 (mid-sem is NULL)
+  -- NULL when the student used "Total only" mode.
+  structure   text check (structure in ('theory', 'lab')),
+
   -- Already rounded up to whole numbers by the API.
   -- NULL when the student used "Total only" mode.
-  internal    smallint check (internal between 0 and 20),
+  -- Loose bounds that fit both structures; the API checks the exact
+  -- max marks for the subject's structure.
+  internal    smallint check (internal between 0 and 60),
   midsem      smallint check (midsem   between 0 and 30),
   endsem      smallint check (endsem   between 0 and 50),
   total       smallint not null check (total between 0 and 100),
@@ -20,12 +28,24 @@ create table public.submissions (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),  -- last resubmission
 
-  -- Either all three components are filled in (and add up to the total),
-  -- or none are (total-only mode).
-  constraint components_all_or_none check (
-    (internal is null and midsem is null and endsem is null)
-    or (internal is not null and midsem is not null and endsem is not null
-        and total = internal + midsem + endsem)
+  -- The components must match the structure and add up to the total:
+  --   total-only: no structure, no components
+  --   theory:     all three components
+  --   lab:        internal + end-sem, mid-sem NULL
+  constraint components_match_structure check (
+    -- A CASE, not ORs: if structure is NULL, `structure = 'theory'` is
+    -- "unknown" rather than false, and a CHECK lets "unknown" through.
+    -- A NULL structure always lands in ELSE.
+    case structure
+      when 'theory' then
+        internal is not null and midsem is not null and endsem is not null
+        and total = internal + midsem + endsem
+      when 'lab' then
+        internal is not null and midsem is null and endsem is not null
+        and total = internal + endsem
+      else
+        internal is null and midsem is null and endsem is null
+    end
   ),
 
   -- One submission per browser per subject per session; re-submitting
