@@ -31,6 +31,8 @@
 // There's deliberately no limit per IP address: on campus Wi-Fi many
 // students share one IP.
 
+import { revalidateTag } from "next/cache"
+
 import {
   TOTAL_MAX,
   checkBreakdown,
@@ -40,6 +42,7 @@ import {
   type Structure,
 } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
+import { statsTag } from "@/lib/subject-stats"
 import { entryClosedReason, getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
@@ -165,6 +168,14 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
+
+  // The subject's cached stats (and its cached page) are now out of date:
+  // clear them so the next look, like the refresh the page does after this
+  // submit, reads the database again. `expire: 0` means nobody is shown the
+  // old copy while the new one is worked out.
+  revalidateTag(statsTag(session, sem, branch.slug, subject.slug), {
+    expire: 0,
+  })
 
   // 8. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.

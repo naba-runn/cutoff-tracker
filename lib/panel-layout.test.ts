@@ -12,8 +12,7 @@ describe("chooseLayout", () => {
     expect(chooseLayout({ kind: "loaded", enough: false })).toBe("form-first")
   })
 
-  it("falls back to the form when the stats fail or are too slow", () => {
+  it("falls back to the form when the server couldn't load the stats", () => {
     expect(chooseLayout({ kind: "error" })).toBe("form-first")
-    expect(chooseLayout({ kind: "timeout" })).toBe("form-first")
   })
 })
