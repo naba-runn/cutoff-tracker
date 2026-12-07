@@ -30,12 +30,14 @@ All text pairs pass WCAG AA (measured ratios are in the comments in
 
 ## Type
 
-- **Archivo** (`font-sans`): everything. Headings at 800 weight; the subject
-  title is 28px. Numbers are tabular site-wide.
-- **Archivo Narrow** (`font-label`, the `.print-label` class): the small
+- **Barlow** (`font-sans`): everything. Modelled on DIN, the lettering of
+  printed forms and answer sheets. Headings at 800 weight; the subject title
+  is 28px. Numbers are tabular site-wide.
+- **Barlow Condensed** (`font-label`, the `.print-label` class): the small
   uppercase labels printed inside boxes ("SEMESTER", "LIKELY GRADE") and box
-  headings. Always print colour, 0.08em tracking.
-- Body text is never smaller than 14px (`text-sm`); only axis ticks use 12px.
+  headings, 13px. Always print colour, 0.08em tracking.
+- Barlow runs small, so `text-sm` is 15px (set in `globals.css`); body is
+  16px. Only axis ticks use 12px.
 
 ## Shapes
 

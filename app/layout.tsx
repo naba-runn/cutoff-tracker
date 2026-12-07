@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Archivo, Archivo_Narrow } from "next/font/google"
+import { Barlow, Barlow_Condensed } from "next/font/google"
 
 import "./globals.css"
 import { SiteFooter } from "@/components/site-footer"
@@ -7,12 +7,18 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { siteUrl } from "@/lib/site-url"
 import { cn } from "@/lib/utils"
 
-// Archivo: a plain, sturdy grotesk, like the type printed on an answer
-// sheet. The narrow cut is for the small labels inside boxes ("SEMESTER").
-// Both are downloaded at build time and served from this site.
-const archivo = Archivo({ subsets: ["latin"], variable: "--font-sans" })
+// Barlow: modelled on DIN, the lettering of printed forms, road signs and
+// answer sheets, so the site reads like the sheet it's drawn as. The
+// condensed cut is for the small labels inside boxes ("SEMESTER").
+// Both are downloaded at build time and served from this site. Barlow has
+// no variable version, so only the weights the site uses are loaded.
+const barlow = Barlow({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+})
 
-const archivoNarrow = Archivo_Narrow({
+const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["600", "700"],
   variable: "--font-label",
@@ -44,8 +50,8 @@ export default function RootLayout({
       className={cn(
         "antialiased",
         "font-sans",
-        archivo.variable,
-        archivoNarrow.variable
+        barlow.variable,
+        barlowCondensed.variable
       )}
     >
       <body>

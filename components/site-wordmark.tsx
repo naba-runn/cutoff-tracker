@@ -74,7 +74,11 @@ export function SheetHeader({
     <header>
       <div className="flex items-center justify-between gap-3 border-2 border-primary px-3">
         {isHome ? <h1 className="text-base">{name}</h1> : name}
-        <p className="print-label text-right">Unofficial · anonymous</p>
+        {/* Two unbreakable halves: on narrow phones it wraps at the dot. */}
+        <p className="print-label text-right">
+          <span className="whitespace-nowrap">Unofficial ·</span>{" "}
+          <span className="whitespace-nowrap">anonymous</span>
+        </p>
       </div>
       {fields && <FieldRow fields={fields} attached />}
     </header>

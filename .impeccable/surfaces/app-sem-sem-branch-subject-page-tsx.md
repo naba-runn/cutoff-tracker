@@ -17,7 +17,7 @@ Unresolved: none.
 
 THESIS: The site is filled in like an OMR sheet: every mark is a bubble, the class's bubbles make the distribution, and the grade is read off the sheet. It refuses the stock card dashboard of rounded grey boxes.
 
-OWN-WORLD: Violet OMR print (#6441c2; #b6aaff at night) on faintly violet paper (#fbfaff; night sheet #141220). Square printed boxes with 2px print rules and small uppercase Archivo Narrow labels inside them; ovals as the only selection and data mark, pencil-grey when filled by others, solid violet when yours; timing marks along the sheet edge; Archivo with tabular figures.
+OWN-WORLD: Violet OMR print (#6441c2; #b6aaff at night) on faintly violet paper (#fbfaff; night sheet #141220). Square printed boxes with 2px print rules and small uppercase Barlow Condensed labels inside them; ovals as the only selection and data mark, pencil-grey when filled by others, solid violet when yours; timing marks along the sheet edge; Barlow (DIN-style form lettering) with tabular figures.
 
 STORY: The student sees which sheet they are on, reads their likely grade boxed large, sees where the class's bubbles fall against the cutoffs, then shares or fills in their own marks.
 

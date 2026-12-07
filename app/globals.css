@@ -34,6 +34,10 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --color-pencil: var(--pencil);
+  /* Barlow sets smaller than most web fonts at the same size, so the small
+     text step is 15px instead of 14px (still 16px for body). */
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
   /* Printed boxes are square, like the sheet's. Only bubbles are round. */
   --radius-sm: 0px;
   --radius-md: 0px;
@@ -169,7 +173,7 @@
   /* A small printed label inside a box: "SEMESTER", "LIKELY GRADE". */
   .print-label {
     font-family: var(--font-label);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
