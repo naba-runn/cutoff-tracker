@@ -1,17 +1,19 @@
-// The site's full address, e.g. "https://cutoff-tracker.vercel.app".
+// The site's full address, e.g. "https://mit-cutoff-tracker.vercel.app".
 // Link previews (WhatsApp etc.) need full URLs for images, so app/layout.tsx
 // uses this as `metadataBase`.
 //
-// On Vercel these come from its built-in environment variables:
-//   - production: the main domain
-//   - preview deploys: that branch's own URL, so previews of a PR show
-//     their own images
-// Locally it's localhost.
+//   - production: PRODUCTION_URL below. Written out rather than taken from
+//     Vercel's VERCEL_PROJECT_PRODUCTION_URL, which picks the project's
+//     shortest domain: that's the old cutoff-tracker.vercel.app, which now
+//     only redirects here. Change this if the site moves again.
+//   - preview deploys: that branch's own URL (from Vercel), so previews of
+//     a PR show their own images
+//   - locally: localhost
+export const PRODUCTION_URL = "https://mit-cutoff-tracker.vercel.app"
+
 export function siteUrl(): string {
   const env = process.env.VERCEL_ENV
-  if (env === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  }
+  if (env === "production") return PRODUCTION_URL
   if (env === "preview" && process.env.VERCEL_BRANCH_URL) {
     return `https://${process.env.VERCEL_BRANCH_URL}`
   }
