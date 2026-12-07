@@ -12,9 +12,12 @@
 // rounding is redone here, and the total is computed here. Whether a
 // subject is theory or lab is decided here from its name, never by the browser.
 // The response never contains other students' data. On success it's
-//   { ok: true, total: 82, percentile: 64 }
+//   { ok: true, total: 82, percentile: 64, count: 31 }
 // where `percentile` is the % of other submissions below yours, or null
-// while the subject has fewer than 15 submissions.
+// while the subject has fewer than 15 submissions, and `count` is how many
+// submissions the subject has now, yours included (an aggregate that
+// /api/stats shows anyway; the form uses it for "Saved · 2 of 15").
+// Both are null if that last lookup fails, since the marks are saved by then.
 //
 // Every submission is tagged with the current academic session (e.g.
 // "2026-27-odd", set in lib/site-config.ts); the browser never chooses it.
@@ -166,6 +169,7 @@ export async function POST(request: Request) {
   // 8. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.
   let percentile: number | null = null
+  let count: number | null = null
   try {
     const others = await getTotals(
       session,
@@ -175,12 +179,13 @@ export async function POST(request: Request) {
       browserId
     )
     // +1 for this student's own submission.
-    if (others.length + 1 >= MIN_SUBMISSIONS) {
+    count = others.length + 1
+    if (count >= MIN_SUBMISSIONS) {
       percentile = percentBelow(others, total)
     }
   } catch (error) {
     console.error("Failed to compute percentile:", error)
   }
 
-  return Response.json({ ok: true, total, percentile })
+  return Response.json({ ok: true, total, percentile, count })
 }

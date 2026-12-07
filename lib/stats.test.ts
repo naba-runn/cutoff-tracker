@@ -1,7 +1,29 @@
 // Tests for lib/stats.ts. Run with `npm test`.
 import { describe, expect, it } from "vitest"
 
-import { computeStats, percentBelow } from "@/lib/stats"
+import {
+  MIN_SUBMISSIONS,
+  computeStats,
+  moreToUnlock,
+  percentBelow,
+} from "@/lib/stats"
+
+describe("moreToUnlock", () => {
+  it("counts the submissions still needed", () => {
+    expect(moreToUnlock(0)).toBe(MIN_SUBMISSIONS)
+    expect(moreToUnlock(2)).toBe(MIN_SUBMISSIONS - 2)
+    expect(moreToUnlock(14)).toBe(1)
+  })
+
+  it("never goes below 0", () => {
+    expect(moreToUnlock(MIN_SUBMISSIONS)).toBe(0)
+    expect(moreToUnlock(40)).toBe(0)
+  })
+
+  it("uses the given threshold", () => {
+    expect(moreToUnlock(3, 5)).toBe(2)
+  })
+})
 
 describe("computeStats", () => {
   it("handles a single value", () => {

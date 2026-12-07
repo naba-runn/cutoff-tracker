@@ -14,9 +14,15 @@ import { shareMessage } from "@/lib/share"
 
 type ShareButtonProps = {
   subjectName: string // e.g. "Data Structures"
+  // "default" fills it with the accent colour, for when sharing is the main
+  // thing to do next (right after submitting); "outline" otherwise.
+  variant?: "default" | "outline"
 }
 
-export function ShareButton({ subjectName }: ShareButtonProps) {
+export function ShareButton({
+  subjectName,
+  variant = "outline",
+}: ShareButtonProps) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
 
   async function share() {
@@ -50,7 +56,7 @@ export function ShareButton({ subjectName }: ShareButtonProps) {
     <div className="flex flex-col gap-2">
       <Button
         type="button"
-        variant="outline"
+        variant={variant}
         className="h-11 w-full text-base"
         onClick={share}
       >
