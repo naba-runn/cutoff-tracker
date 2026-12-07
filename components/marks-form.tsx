@@ -51,6 +51,7 @@ import {
   type Structure,
 } from "@/lib/marks"
 import { Bubble } from "@/components/omr"
+import { fetchWithRetry } from "@/lib/fetch-retry"
 import type { SavedSubmission } from "@/lib/saved-submission"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
 import {
@@ -313,7 +314,8 @@ export function MarksForm({
     // "couldn't reach the server" is only true if it didn't answer.
     let serverAnswered = false
     try {
-      const response = await fetch("/api/submit", {
+      // Tried twice if the connection drops (lib/fetch-retry.ts).
+      const response = await fetchWithRetry("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -362,9 +364,8 @@ export function MarksForm({
           ? // The server replied, but showing the result went wrong. The
             // entry may well be saved: reloading shows the saved form.
             "Something went wrong showing your result. Reload the page to check your entry."
-          : // fetch() itself failed: no connection, or an ad blocker /
-            // VPN stopped the request before it left the phone (seen in
-            // testing: an ad blocker blocked the submit but not the page).
+          : // Both tries failed to reach the server: usually no
+            // connection, sometimes an ad blocker or VPN.
             "Couldn't send your marks. If you use an ad blocker or VPN, pause it for this site and try again. Otherwise, check your connection.",
       })
     } finally {
