@@ -1,6 +1,6 @@
-// The "Predicted cutoffs" section of a subject's stats: the likely range of
-// each grade's cutoff, how confident that is, and (once this browser has
-// submitted) the grades the student's own total would likely get.
+// The predicted cutoffs: the likely range of each grade's cutoff, how
+// confident that is, and (once this browser has submitted) the grades the
+// student's own total would likely get, shown first.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
 import {
@@ -30,11 +30,14 @@ function rangeText(range: CutoffRange): string {
 type PredictedCutoffsProps = {
   prediction: Prediction
   yourTotal: number | null // set once this browser has submitted
+  // False when a card title above already says "Likely cutoffs".
+  showTitle?: boolean
 }
 
 export function PredictedCutoffs({
   prediction,
   yourTotal,
+  showTitle = true,
 }: PredictedCutoffsProps) {
   const yourGrades =
     yourTotal === null
@@ -44,11 +47,25 @@ export function PredictedCutoffs({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">Predicted cutoffs</h3>
+        {showTitle && (
+          <h3 className="text-sm font-medium">Predicted cutoffs</h3>
+        )}
         <p className="text-xs text-muted-foreground">
           {CONFIDENCE_TEXT[prediction.confidence]}
         </p>
       </div>
+
+      {/* Your likely grade first: it's what you came for. */}
+      {yourTotal !== null && yourGrades !== null && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+          Your total {yourTotal}: likely{" "}
+          <strong>
+            {yourGrades.best === yourGrades.worst
+              ? yourGrades.best
+              : `${yourGrades.worst} to ${yourGrades.best}`}
+          </strong>
+        </p>
+      )}
 
       {/* Rounded corners don't apply to a <table>'s own border, so the
           border and rounding go on a box around it. */}
@@ -80,17 +97,6 @@ export function PredictedCutoffs({
           </tbody>
         </table>
       </div>
-
-      {yourTotal !== null && yourGrades !== null && (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-          Your total {yourTotal}: likely{" "}
-          <strong>
-            {yourGrades.best === yourGrades.worst
-              ? yourGrades.best
-              : `${yourGrades.worst} to ${yourGrades.best}`}
-          </strong>
-        </p>
-      )}
 
       <p className="text-xs text-muted-foreground">
         Unofficial estimate based on self-reported marks; people who did well

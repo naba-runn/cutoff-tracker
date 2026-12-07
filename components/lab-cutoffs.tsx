@@ -23,6 +23,12 @@ export function LabCutoffs({ yourTotal }: { yourTotal: number | null }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {/* Your grade first: it's what you came for. */}
+        {yourTotal !== null && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+            Your total {yourTotal}: <strong>{labGrade(yourTotal)}</strong>
+          </p>
+        )}
         <div className="overflow-hidden rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted text-xs text-muted-foreground">
@@ -51,12 +57,6 @@ export function LabCutoffs({ yourTotal }: { yourTotal: number | null }) {
             </tbody>
           </table>
         </div>
-
-        {yourTotal !== null && (
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-            Your total {yourTotal}: <strong>{labGrade(yourTotal)}</strong>
-          </p>
-        )}
       </CardContent>
     </Card>
   )
