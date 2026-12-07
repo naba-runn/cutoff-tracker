@@ -17,6 +17,10 @@
 // form appears and hands us a token. The token is sent with the marks and
 // checked by the server (lib/turnstile.ts). Each token works only once, so
 // after every submit we ask Turnstile for a fresh one.
+//
+// We start the widget from a useEffect that waits for Cloudflare's script,
+// not from <Script onReady>: onReady can be skipped when the script finished
+// loading before React hydrated the page, and then nothing would ever render.
 
 import Script from "next/script"
 import { useEffect, useRef, useState } from "react"
@@ -42,6 +46,12 @@ import {
   type Mode,
 } from "@/lib/marks"
 import type { SavedSubmission } from "@/lib/saved-submission"
+import {
+  TURNSTILE_POLL_MS,
+  TURNSTILE_TIMEOUT_MS,
+  missingTokenMessage,
+  turnstileProblem,
+} from "@/lib/turnstile-status"
 
 // The parts of Cloudflare's Turnstile script (loaded below with <Script>)
 // that we use. The script puts them on `window.turnstile`.
@@ -54,7 +64,9 @@ type Turnstile = {
       sitekey: string
       callback: (token: string) => void // got a token
       "expired-callback": () => void // token too old (it auto-refreshes)
-      "error-callback": () => void // the check failed
+      // The check failed. Returning true tells Turnstile we handled it, so it
+      // doesn't throw the error as well.
+      "error-callback": (errorCode: string) => boolean
     }
   ) => string | undefined
   reset: (widgetId: string) => void // throw away the token, get a new one
@@ -123,31 +135,73 @@ export function MarksForm({
   // is null until the check has finished (usually about a second).
   const turnstileContainer = useRef<HTMLDivElement>(null)
   const turnstileWidgetId = useRef<string | null>(null)
+  const turnstileTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  const [turnstileError, setTurnstileError] = useState<string | null>(null)
+  const [turnstileTimedOut, setTurnstileTimedOut] = useState(false)
 
-  // Runs once Cloudflare's script has loaded (and again if the form is shown
-  // again later): starts the check.
-  function startTurnstile() {
-    const container = turnstileContainer.current
-    if (!window.turnstile || !container || turnstileWidgetId.current) return
+  const turnstileState = {
+    hasToken: turnstileToken !== null,
+    errorCode: turnstileError,
+    timedOut: turnstileTimedOut,
+  }
+
+  // Start the bot check once Cloudflare's script is ready, and remove the
+  // widget when the form goes away.
+  useEffect(() => {
     if (!TURNSTILE_SITE_KEY) {
       console.error(
         "Missing NEXT_PUBLIC_TURNSTILE_SITE_KEY (see .env.example)."
       )
       return
     }
-    turnstileWidgetId.current =
-      window.turnstile.render(container, {
-        sitekey: TURNSTILE_SITE_KEY,
-        callback: (token) => setTurnstileToken(token),
-        "expired-callback": () => setTurnstileToken(null),
-        "error-callback": () => setTurnstileToken(null),
-      }) ?? null
-  }
+    const sitekey = TURNSTILE_SITE_KEY
 
-  // Remove the widget when the form goes away.
-  useEffect(() => {
+    // Renders the widget if the script has loaded. Returns true when there's
+    // nothing left to wait for (rendered now, or already rendered).
+    function tryRender(): boolean {
+      if (turnstileWidgetId.current) return true
+      const container = turnstileContainer.current
+      if (!window.turnstile || !container) return false
+      turnstileWidgetId.current =
+        window.turnstile.render(container, {
+          sitekey,
+          callback: (token) => {
+            setTurnstileToken(token)
+            setTurnstileError(null)
+            setTurnstileTimedOut(false)
+            if (turnstileTimer.current) clearTimeout(turnstileTimer.current)
+          },
+          "expired-callback": () => setTurnstileToken(null),
+          "error-callback": (errorCode) => {
+            console.warn("Turnstile error:", errorCode)
+            setTurnstileToken(null)
+            setTurnstileError(errorCode)
+            return true
+          },
+        }) ?? null
+      return true
+    }
+
+    // The script may already be there (e.g. it loaded before hydration), so
+    // check right away; otherwise keep checking every TURNSTILE_POLL_MS.
+    let poll: ReturnType<typeof setInterval> | null = null
+    if (!tryRender()) {
+      poll = setInterval(() => {
+        if (tryRender() && poll) clearInterval(poll)
+      }, TURNSTILE_POLL_MS)
+    }
+
+    // No token after TURNSTILE_TIMEOUT_MS: tell the student (usually an ad
+    // blocker stopped Cloudflare's script).
+    turnstileTimer.current = setTimeout(() => {
+      if (poll) clearInterval(poll)
+      setTurnstileTimedOut(true)
+    }, TURNSTILE_TIMEOUT_MS)
+
     return () => {
+      if (poll) clearInterval(poll)
+      if (turnstileTimer.current) clearTimeout(turnstileTimer.current)
       if (turnstileWidgetId.current) {
         window.turnstile?.remove(turnstileWidgetId.current)
         turnstileWidgetId.current = null
@@ -207,11 +261,7 @@ export function MarksForm({
 
     // The bot check hasn't finished yet (or failed): nothing to send.
     if (turnstileToken === null) {
-      setStatus({
-        kind: "error",
-        message:
-          "Still checking your browser. Please try again in a second (or refresh the page).",
-      })
+      setStatus({ kind: "error", message: missingTokenMessage(turnstileState) })
       return
     }
 
@@ -269,7 +319,7 @@ export function MarksForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
       {/* Cloudflare's bot check. In "Invisible" mode it draws nothing here. */}
-      <Script src={TURNSTILE_SCRIPT} onReady={startTurnstile} />
+      <Script src={TURNSTILE_SCRIPT} />
       <div ref={turnstileContainer} />
       {alreadySubmitted && (
         <p className="rounded-lg border px-4 py-3 text-sm">
@@ -406,6 +456,11 @@ export function MarksForm({
           {status.wasUpdate
             ? "✓ Updated. Your earlier entry was replaced."
             : "✓ Thanks! Your marks were saved."}
+        </p>
+      )}
+      {status.kind !== "error" && turnstileProblem(turnstileState) && (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {turnstileProblem(turnstileState)}
         </p>
       )}
       {status.kind === "error" && (
