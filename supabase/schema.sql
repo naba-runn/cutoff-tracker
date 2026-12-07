@@ -45,14 +45,3 @@ alter table public.submissions enable row level security;
 
 -- Belt and braces: also remove the default table permissions for the public roles.
 revoke all on public.submissions from anon, authenticated;
-
--- Rate limiting (see supabase/migrations/002_anti_spam.sql for details).
-create table public.submit_attempts (
-  id          bigint generated always as identity primary key,
-  ip_hash     text        not null,
-  created_at  timestamptz not null default now()
-);
-create index submit_attempts_ip_time_idx
-  on public.submit_attempts (ip_hash, created_at);
-alter table public.submit_attempts enable row level security;
-revoke all on public.submit_attempts from anon, authenticated;

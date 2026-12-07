@@ -12,8 +12,14 @@
 // Submitting sends the marks to POST /api/submit, which saves them to Supabase.
 // If `saved` is given (this browser submitted before), the form starts filled
 // in with those marks and the button says "Update".
+//
+// Bot check: Cloudflare Turnstile runs invisibly in the background when the
+// form appears and hands us a token. The token is sent with the marks and
+// checked by the server (lib/turnstile.ts). Each token works only once, so
+// after every submit we ask Turnstile for a fresh one.
 
-import { useState } from "react"
+import Script from "next/script"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,6 +42,36 @@ import {
   type Mode,
 } from "@/lib/marks"
 import type { SavedSubmission } from "@/lib/saved-submission"
+
+// The parts of Cloudflare's Turnstile script (loaded below with <Script>)
+// that we use. The script puts them on `window.turnstile`.
+// Docs: https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+type Turnstile = {
+  // Starts a check inside `container`; returns an ID for the widget.
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string
+      callback: (token: string) => void // got a token
+      "expired-callback": () => void // token too old (it auto-refreshes)
+      "error-callback": () => void // the check failed
+    }
+  ) => string | undefined
+  reset: (widgetId: string) => void // throw away the token, get a new one
+  remove: (widgetId: string) => void // remove the widget completely
+}
+
+declare global {
+  interface Window {
+    turnstile?: Turnstile
+  }
+}
+
+const TURNSTILE_SCRIPT =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+
+// Public on purpose: the widget needs it (see .env.example).
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
 // Where the form is in the submit process.
 type Status =
@@ -82,6 +118,42 @@ export function MarksForm({
   // so they don't see "Required" before they've even started typing.
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [status, setStatus] = useState<Status>({ kind: "idle" })
+
+  // Turnstile: the invisible widget lives in this <div>. `turnstileToken`
+  // is null until the check has finished (usually about a second).
+  const turnstileContainer = useRef<HTMLDivElement>(null)
+  const turnstileWidgetId = useRef<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+
+  // Runs once Cloudflare's script has loaded (and again if the form is shown
+  // again later): starts the check.
+  function startTurnstile() {
+    const container = turnstileContainer.current
+    if (!window.turnstile || !container || turnstileWidgetId.current) return
+    if (!TURNSTILE_SITE_KEY) {
+      console.error(
+        "Missing NEXT_PUBLIC_TURNSTILE_SITE_KEY (see .env.example)."
+      )
+      return
+    }
+    turnstileWidgetId.current =
+      window.turnstile.render(container, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(null),
+        "error-callback": () => setTurnstileToken(null),
+      }) ?? null
+  }
+
+  // Remove the widget when the form goes away.
+  useEffect(() => {
+    return () => {
+      if (turnstileWidgetId.current) {
+        window.turnstile?.remove(turnstileWidgetId.current)
+        turnstileWidgetId.current = null
+      }
+    }
+  }, [])
 
   // Clears the success/error message once the student changes something.
   function resetStatus() {
@@ -133,6 +205,16 @@ export function MarksForm({
           }
         : { total: Number(total) }
 
+    // The bot check hasn't finished yet (or failed): nothing to send.
+    if (turnstileToken === null) {
+      setStatus({
+        kind: "error",
+        message:
+          "Still checking your browser. Please try again in a second (or refresh the page).",
+      })
+      return
+    }
+
     setStatus({ kind: "sending" })
     try {
       const response = await fetch("/api/submit", {
@@ -145,6 +227,7 @@ export function MarksForm({
           browserId: getBrowserId(),
           mode,
           ...marksToSend,
+          turnstileToken,
         }),
       })
 
@@ -174,11 +257,20 @@ export function MarksForm({
         message:
           "Couldn't reach the server. Check your connection and try again.",
       })
+    } finally {
+      // The token has been used up either way: get a fresh one for next time.
+      setTurnstileToken(null)
+      if (turnstileWidgetId.current) {
+        window.turnstile?.reset(turnstileWidgetId.current)
+      }
     }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      {/* Cloudflare's bot check. In "Invisible" mode it draws nothing here. */}
+      <Script src={TURNSTILE_SCRIPT} onReady={startTurnstile} />
+      <div ref={turnstileContainer} />
       {alreadySubmitted && (
         <p className="rounded-lg border px-4 py-3 text-sm">
           You&apos;ve already submitted — editing replaces your entry.

@@ -18,9 +18,13 @@
 // "2026-27-odd", set in lib/site-config.ts); the browser never chooses it.
 // Only semesters in OPEN_SEMESTERS accept marks.
 //
+// The browser also sends `turnstileToken`: proof from Cloudflare Turnstile
+// (an invisible bot check) that a real browser filled in the form.
+//
 // Anti-spam: one row per browser per subject per session (resubmitting
-// replaces it), and at most 10 saves per IP address per hour
-// (see lib/rate-limit.ts).
+// replaces it), and a Turnstile check before saving (see lib/turnstile.ts).
+// There's deliberately no limit per IP address: on campus Wi-Fi many
+// students share one IP.
 
 import {
   COMPONENTS,
@@ -30,17 +34,11 @@ import {
   roundUp,
 } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
-import {
-  MAX_SUBMITS_PER_HOUR,
-  getClientIp,
-  hashIp,
-  isRateLimited,
-  recordSubmit,
-} from "@/lib/rate-limit"
 import { entryClosedReason, getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
+import { verifyTurnstileToken } from "@/lib/turnstile"
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -121,15 +119,16 @@ export async function POST(request: Request) {
     return badRequest('Mode must be "breakdown" or "total".')
   }
 
-  // 6. Rate limit: refuse if this IP has already saved 10 times this hour.
-  //    (Checked after validation, so typos don't use up the allowance.)
-  const ipHash = hashIp(getClientIp(request))
-  if (await isRateLimited(ipHash)) {
+  // 6. Bot check: ask Cloudflare whether the Turnstile token is genuine.
+  //    (Checked after the cheap checks above, so a typo gets a helpful
+  //    message instead of a call to Cloudflare.)
+  if (!(await verifyTurnstileToken(body.turnstileToken))) {
     return Response.json(
       {
-        error: `Too many submissions from your network (max ${MAX_SUBMITS_PER_HOUR} per hour). Please try again later.`,
+        error:
+          "Couldn't confirm you're not a bot. Please refresh the page and try again.",
       },
-      { status: 429 } // 429 = "Too Many Requests"
+      { status: 403 } // 403 = "Forbidden"
     )
   }
 
@@ -161,8 +160,6 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
-
-  await recordSubmit(ipHash)
 
   // 8. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.
