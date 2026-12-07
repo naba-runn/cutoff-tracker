@@ -136,21 +136,36 @@ export default async function SubjectPage(
   )
 }
 
-// The subject's stats, or null if the database couldn't be reached (the
-// page still works: the browser then asks /api/stats itself).
+// The subject's stats, or null when the page should go without them (the
+// page still works: the browser then asks /api/stats itself):
+//   - during `next build`: builds (and CI, which has no real database)
+//     never touch the database. The first visits after a deploy get the
+//     stats from the browser, then the page is rebuilt with them within a
+//     minute (`revalidate` above).
+//   - if the database is down, or slower than STATS_TIMEOUT_MS.
+const STATS_TIMEOUT_MS = 3000
+
 async function loadStats(
   sem: number,
   branch: string,
   subject: { slug: string; name: string }
 ): Promise<StatsResponse | null> {
+  if (process.env.NEXT_PHASE === "phase-production-build") return null
+
+  const timeout = new Promise<null>((resolve) =>
+    setTimeout(() => resolve(null), STATS_TIMEOUT_MS)
+  )
   try {
-    return await getSubjectStats(
-      getCurrentSession(),
-      sem,
-      branch,
-      subject.slug,
-      isLabSubject(subject.name)
-    )
+    return await Promise.race([
+      getSubjectStats(
+        getCurrentSession(),
+        sem,
+        branch,
+        subject.slug,
+        isLabSubject(subject.name)
+      ),
+      timeout,
+    ])
   } catch (error) {
     console.error("Failed to load stats for the page:", error)
     return null
