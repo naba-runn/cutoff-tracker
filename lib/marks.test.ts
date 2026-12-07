@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import subjectsData from "@/data/subjects.json"
 import {
   MARK_STRUCTURES,
+  breakdownProgress,
   breakdownTotal,
   checkBreakdown,
   isLabSubject,
@@ -86,6 +87,49 @@ describe("breakdownTotal", () => {
       95
     )
     expect(breakdownTotal({ internal: 60, endsem: 40 })).toBe(100)
+  })
+})
+
+describe("breakdownProgress", () => {
+  const theory = MARK_STRUCTURES.theory
+  const lab = MARK_STRUCTURES.lab
+
+  it("is final when every component is valid", () => {
+    expect(
+      breakdownProgress(theory, {
+        internal: "17.5",
+        midsem: "24",
+        endsem: "40",
+      })
+    ).toEqual({ total: 82, toFix: 0, toFill: 0 })
+  })
+
+  it("leaves invalid components out of the total and counts them to fix", () => {
+    // The critique's example: 25/20 and "abc" used to show a confident 41.
+    expect(
+      breakdownProgress(theory, {
+        internal: "25",
+        midsem: "abc",
+        endsem: "40.3",
+      })
+    ).toEqual({ total: 41, toFix: 2, toFill: 0 })
+  })
+
+  it("counts empty and blank components to fill", () => {
+    expect(
+      breakdownProgress(theory, { internal: "18", midsem: "  ", endsem: "" })
+    ).toEqual({ total: 18, toFix: 0, toFill: 2 })
+    expect(breakdownProgress(theory, {})).toEqual({
+      total: 0,
+      toFix: 0,
+      toFill: 3,
+    })
+  })
+
+  it("only looks at the structure's own components (no mid-sem for labs)", () => {
+    expect(
+      breakdownProgress(lab, { internal: "55.5", midsem: "", endsem: "38.2" })
+    ).toEqual({ total: 95, toFix: 0, toFill: 0 })
   })
 })
 

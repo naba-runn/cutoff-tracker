@@ -41,7 +41,7 @@ import { getBrowserId } from "@/lib/browser-id"
 import {
   MARK_STRUCTURES,
   TOTAL_MAX,
-  breakdownTotal,
+  breakdownProgress,
   roundUp,
   validateMarkText,
   type ComponentKey,
@@ -87,6 +87,13 @@ const TURNSTILE_SCRIPT =
 
 // Public on purpose: the widget needs it (see .env.example).
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+
+// The Breakdown / Total only switch. The chosen option is filled in with the
+// primary colour (like the Submit button), so it's obvious which mode is on,
+// even on a dim phone screen in sunlight. The default faint grey tint was
+// almost invisible.
+const TOGGLE_ITEM =
+  "h-10 flex-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground"
 
 // Where the form is in the submit process.
 type Status =
@@ -234,8 +241,11 @@ export function MarksForm({
   }
   const totalError = validateMarkText(total, TOTAL_MAX)
 
-  // Live total for the breakdown: adds up the rounded values that are valid so far.
-  const liveTotal = breakdownTotal(rounded)
+  // Live total for the breakdown, plus how many boxes are still empty or
+  // wrong. Until both are 0 the total is shown as "so far", so a half-filled
+  // form (or one with a typo) never looks like a finished total.
+  const progress = breakdownProgress(components, marks)
+  const nothingEntered = progress.toFill === components.length
 
   // A decimal total is rounded up (null if not valid yet).
   const totalRoundedUp = totalError === null ? roundUp(Number(total)) : null
@@ -353,10 +363,10 @@ export function MarksForm({
         aria-label="How do you want to enter marks?"
         className="w-full"
       >
-        <ToggleGroupItem value="breakdown" className="h-10 flex-1">
+        <ToggleGroupItem value="breakdown" className={TOGGLE_ITEM}>
           Breakdown
         </ToggleGroupItem>
-        <ToggleGroupItem value="total" className="h-10 flex-1">
+        <ToggleGroupItem value="total" className={TOGGLE_ITEM}>
           Total only
         </ToggleGroupItem>
       </ToggleGroup>
@@ -394,18 +404,41 @@ export function MarksForm({
                     Lab mid-sem is included in internal
                   </FieldDescription>
                 )}
-                {wasRounded && (
-                  <FieldDescription>Counts as {value}</FieldDescription>
-                )}
-                {error && <FieldError>{error}</FieldError>}
+                {/* One line kept free under every box for its error or
+                    rounding note, so a message appearing never pushes the
+                    boxes below it down (a tap aimed at the next box would
+                    land on the wrong spot). */}
+                <div className="min-h-5">
+                  {error ? (
+                    <FieldError>{error}</FieldError>
+                  ) : (
+                    wasRounded && (
+                      <FieldDescription>Counts as {value}</FieldDescription>
+                    )
+                  )}
+                </div>
               </Field>
             )
           })}
 
-          <div className="flex items-baseline justify-between rounded-lg bg-muted px-4 py-3">
-            <span className="text-sm text-muted-foreground">Total</span>
-            <span className="text-2xl font-semibold tabular-nums">
-              {liveTotal}
+          <div className="flex items-baseline justify-between gap-3 rounded-lg bg-muted px-4 py-3">
+            <span className="text-sm text-muted-foreground">
+              Total
+              {!nothingEntered && !breakdownComplete && (
+                <>
+                  {" so far · "}
+                  {progress.toFix > 0
+                    ? `${progress.toFix} to fix`
+                    : `${progress.toFill} to fill in`}
+                </>
+              )}
+            </span>
+            <span
+              className={`text-2xl font-semibold tabular-nums ${
+                breakdownComplete ? "" : "text-muted-foreground"
+              }`}
+            >
+              {nothingEntered ? "–" : progress.total}
               <span className="text-base font-normal text-muted-foreground">
                 {" "}
                 / {TOTAL_MAX}
@@ -442,9 +475,12 @@ export function MarksForm({
                 ? `, so this counts as ${totalRoundedUp}.`
                 : " (e.g. 80.2 → 81)."}
             </FieldDescription>
-            {touched.total && totalError && (
-              <FieldError>{totalError}</FieldError>
-            )}
+            {/* Space kept free for the error, as in breakdown mode. */}
+            <div className="min-h-5">
+              {touched.total && totalError && (
+                <FieldError>{totalError}</FieldError>
+              )}
+            </div>
           </Field>
         </FieldGroup>
       )}

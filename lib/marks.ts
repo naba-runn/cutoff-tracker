@@ -84,6 +84,30 @@ export function breakdownTotal(
   return total
 }
 
+// How far along a breakdown is, for the form's live total.
+//   total:  the running total of the components that are valid so far
+//   toFix:  components with something typed that isn't a valid mark
+//   toFill: components still empty
+// The total is only final when toFix and toFill are both 0; until then the
+// form shows it as "so far", so a half-filled form can't look finished.
+export type BreakdownProgress = { total: number; toFix: number; toFill: number }
+
+export function breakdownProgress(
+  components: MarkComponent[],
+  texts: Partial<Record<ComponentKey, string>>
+): BreakdownProgress {
+  const valid: Partial<Record<ComponentKey, number>> = {}
+  let toFix = 0
+  let toFill = 0
+  for (const c of components) {
+    const text = texts[c.key] ?? ""
+    if (text.trim() === "") toFill++
+    else if (validateMarkText(text, c.max) !== null) toFix++
+    else valid[c.key] = Number(text)
+  }
+  return { total: breakdownTotal(valid), toFix, toFill }
+}
+
 // The result of checking a breakdown sent to /api/submit.
 export type BreakdownCheck =
   | {
