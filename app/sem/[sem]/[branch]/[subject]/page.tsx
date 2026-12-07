@@ -15,6 +15,7 @@ import {
   parseSemester,
 } from "@/lib/subjects"
 import { structureFor } from "@/lib/marks"
+import { pickerHref } from "@/lib/picker"
 import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
 
 // Pre-build every core subject page, e.g. /sem/5/cs/cloud-computing-and-devops.
@@ -73,9 +74,9 @@ export default async function SubjectPage(
   if (subject === null) {
     // Old links to a slot that is now split into options (e.g.
     // "flexible-core-1-a1-b1-c1-d1"), or to an open elective, go to the
-    // subject list so students can pick their option.
+    // subject list (/?sem=5&branch=it) so students can pick their option.
     if (isRemovedSubject(sem, branch, params.subject)) {
-      redirect(`/sem/${sem}/${branch.slug}`)
+      redirect(pickerHref(sem, branch))
     }
     notFound()
   }
@@ -87,7 +88,7 @@ export default async function SubjectPage(
           variant="ghost"
           size="sm"
           nativeButton={false}
-          render={<Link href={`/sem/${sem}/${branch.slug}`} />}
+          render={<Link href={pickerHref(sem, branch)} />}
         >
           ← {branch.label}
         </Button>
