@@ -141,10 +141,5 @@
     "semester": 5,
     "subject": "parallel-computer-architecture-and-programming",
     "branches": ["aiml", "cs"]
-  },
-  {
-    "semester": 5,
-    "subject": "web-technologies",
-    "branches": ["cce", "it"]
   }
 ]
