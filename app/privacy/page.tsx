@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5 marker:text-primary">
           <li>no names, registration numbers, emails or phone numbers</li>
           <li>no accounts or logins</li>
-          <li>no tracking cookies and no analytics</li>
+          <li>no cookies for tracking or advertising</li>
         </ul>
       </Section>
 
@@ -66,6 +66,17 @@ export default function PrivacyPage() {
         <p>
           One preference cookie remembers your last semester and branch on this
           device. No tracking cookies.
+        </p>
+      </Section>
+
+      <Section title="Visitor counts">
+        <p>
+          We use Vercel Web Analytics to see how many people visit and which
+          pages they open. For each visit it records the page, the referring
+          site (for example WhatsApp), and your country, browser and device
+          type. It uses no cookies and doesn&apos;t record who you are; it
+          isn&apos;t linked to your marks. Visits are counted with a code that
+          changes every day, so one person can&apos;t be followed across days.
         </p>
       </Section>
 
