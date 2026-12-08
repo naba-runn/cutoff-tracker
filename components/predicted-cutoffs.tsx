@@ -6,11 +6,6 @@
 import { ChevronDown } from "lucide-react"
 
 import { ShareButton } from "@/components/share-button"
-import {
-  CreditLink,
-  DESMOS_AUTHOR_URL,
-  DESMOS_GRAPH_URL,
-} from "@/components/site-footer"
 import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
@@ -23,6 +18,8 @@ import {
   type CutoffRange,
   type Prediction,
 } from "@/lib/prediction"
+
+const RULE_SOURCE_URL = "https://www.desmos.com/calculator/lpjvq1sdv4"
 
 const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
@@ -108,9 +105,15 @@ export function PredictedCutoffs({
       </p>
       <p className="text-sm text-muted-foreground">
         Grading rule from a{" "}
-        <CreditLink href={DESMOS_GRAPH_URL}>Desmos graph</CreditLink> by{" "}
-        <CreditLink href={DESMOS_AUTHOR_URL}>u/Super382946</CreditLink> on
-        Reddit.
+        <a
+          href={RULE_SOURCE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2"
+        >
+          Desmos graph by u/Super382946
+        </a>
+        .
       </p>
 
       <details className="group/how text-sm text-muted-foreground">
