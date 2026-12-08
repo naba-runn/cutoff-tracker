@@ -1,6 +1,8 @@
 // The predicted cutoffs as a grade sheet (A+ 88 and above, A 80–87, ...),
-// how confident that is, and the working behind them. Once this browser has submitted, the student's likely
-// grade comes first, big (<YourResult>), and their row is marked in the table.
+// how confident that is, and the working behind them. A cutoff held at its
+// cap or floor says "(max)" or "(min)". Once this browser has submitted, the
+// student's likely grade comes first, big (<YourResult>), and their row is
+// marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
 import { ChevronDown } from "lucide-react"
@@ -10,9 +12,11 @@ import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
   MEDIUM_CONFIDENCE_FROM,
+  cappedCount,
   gradeBands,
   predictedGrade,
   workingText,
+  type Clamp,
   type GradeBand,
   type Confidence,
   type Grade,
@@ -20,6 +24,10 @@ import {
 } from "@/lib/prediction"
 
 const RULE_SOURCE_URL = "https://www.desmos.com/calculator/lpjvq1sdv4"
+
+// From this many grades at their cap, one note explains why (rather than
+// leaving students to wonder why everything says "max").
+const MOSTLY_CAPPED_FROM = 3
 
 const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
@@ -68,16 +76,26 @@ export function PredictedCutoffs({
         </p>
       </div>
 
+      {cappedCount(prediction.cutoffs) >= MOSTLY_CAPPED_FROM && (
+        <p className="border-2 border-dashed border-primary px-3 py-2 text-sm text-pretty">
+          Most cutoffs here are at their maximum. That usually means scores here
+          run high, or mostly high scorers have submitted so far. Real cutoffs
+          may be lower.
+        </p>
+      )}
+
       <GradeBands bands={gradeBands(prediction.cutoffs)} yours={yourGrade} />
+
+      {/* The bias note sits right under the table, readable, not small print. */}
+      <p className="bg-secondary px-3 py-2 text-sm text-pretty">
+        <span className="font-bold">Unofficial estimate</span> from
+        self-reported marks. People who did well submit more often, so these
+        cutoffs may be higher than the real ones.
+      </p>
 
       {subjectName && (
         <ShareButton subjectName={subjectName} variant="default" />
       )}
-
-      <p className="text-sm text-pretty text-muted-foreground">
-        Unofficial estimate based on self-reported marks; people who did well
-        submit more often, so cutoffs may be overestimated.
-      </p>
       <p className="text-sm text-muted-foreground">
         Grading rule from a{" "}
         <a
@@ -115,6 +133,11 @@ export function PredictedCutoffs({
           <p className="font-medium text-foreground tabular-nums">
             {workingText(prediction)}
           </p>
+          <p>
+            The formula&apos;s multipliers come from MIT&apos;s former ADA at
+            orientation. The upper limits (A+ 90 … E 50) come from students, not
+            an official document.
+          </p>
         </div>
       </details>
     </div>
@@ -122,7 +145,8 @@ export function PredictedCutoffs({
 }
 
 // The cutoffs as a grade sheet: one row per grade with the totals it
-// covers, e.g. A+ | 88 and above, A | 80–87, ... F | below 48.
+// covers, e.g. A+ | 88 and above, A | 80–87, ... F | below 48. A cutoff held
+// at its cap reads "90 (max)", at its floor "35 (min)", in a muted style.
 // The student's own row is filled in, like their bubble. Also used by the
 // lab cutoffs (components/lab-cutoffs.tsx).
 export function GradeBands({
@@ -146,7 +170,7 @@ export function GradeBands({
         </tr>
       </thead>
       <tbody>
-        {bands.map(({ grade, band, limit }) => {
+        {bands.map(({ grade, from, to, clamp }) => {
           const mine = grade === yours
           return (
             <tr
@@ -158,13 +182,13 @@ export function GradeBands({
                 {mine && <span className="sr-only"> (your grade)</span>}
               </th>
               <td className="px-3 py-1.5 font-medium tabular-nums">
-                {band}
-                {limit && (
-                  <span
-                    className={`block text-xs font-normal ${mine ? "" : "text-muted-foreground"}`}
-                  >
-                    {limit} the rule allows
-                  </span>
+                {from === null && to === null && "none"}
+                {from === null && to !== null && `below ${to + 1}`}
+                {from !== null && (
+                  <>
+                    <CutoffNumber value={from} clamp={clamp} mine={mine} />
+                    {to === null ? " and above" : to > from ? `–${to}` : ""}
+                  </>
                 )}
               </td>
             </tr>
@@ -172,5 +196,27 @@ export function GradeBands({
         })}
       </tbody>
     </table>
+  )
+}
+
+// A cutoff number, with "(max)" / "(min)" when it was held at a limit.
+function CutoffNumber({
+  value,
+  clamp,
+  mine,
+}: {
+  value: number
+  clamp: Clamp
+  mine: boolean // on the filled-in row: keep the row's text colour
+}) {
+  if (clamp === null) return <>{value}</>
+  const muted = mine ? "opacity-80" : "text-muted-foreground"
+  return (
+    <span className={muted}>
+      {value}{" "}
+      <span className="text-xs font-semibold">
+        ({clamp === "cap" ? "max" : "min"})
+      </span>
+    </span>
   )
 }

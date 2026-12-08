@@ -8,8 +8,10 @@
 //     Under 30 submissions, highest/lowest are rounded to the nearest 5
 //     (see lib/privacy.ts) and `extremesRounded` is true.
 //     Also `prediction`: each grade's predicted cutoff, the average and
-//     spread behind them, and how confident that is (see lib/prediction.ts). null for lab subjects:
-//     their cutoffs are fixed (LAB_CUTOFFS), not worked out from marks.
+//     spread behind them, and how confident that is (see lib/prediction.ts).
+//     Each cutoff says whether it was held at its cap or floor (`clamp`).
+//     null for lab subjects: their cutoffs are fixed (LAB_CUTOFFS), not
+//     worked out from marks.
 //
 // Only aggregates come out of here, never individual marks.
 

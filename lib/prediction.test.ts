@@ -12,6 +12,7 @@ import {
   predictCutoffs,
   predictedGrade,
   winsorize,
+  cappedCount,
   workingText,
   type Cutoff,
 } from "@/lib/prediction"
@@ -106,6 +107,20 @@ describe("winsorize", () => {
     expect(withOutlier.at(-1)).toBeGreaterThanOrEqual(sorted.at(-2)!)
   })
 
+  it("clamps an extreme total but keeps a real 100 that is within range", () => {
+    // A wide class (45–95): Q1 ≈ 57.5, Q3 ≈ 82.5, high fence ≈ 120, so a
+    // real 100 stays 100.
+    const wide = Array.from({ length: 40 }, (_, i) => 45 + ((i * 13) % 51))
+    expect(winsorize([...wide, 100]).at(-1)).toBe(100)
+
+    // A bunched class (60–70): high fence ≈ 78, so a 100 here is extreme
+    // and is pulled in to the fence.
+    const bunched = Array.from({ length: 40 }, (_, i) => 60 + (i % 11))
+    const clamped = winsorize([...bunched, 100]).at(-1)!
+    expect(clamped).toBeLessThan(100)
+    expect(clamped).toBeGreaterThan(70)
+  })
+
   it("never drops a total: the count stays the same", () => {
     const junk = [...MID, 0, 0, 100]
     expect(winsorize(junk)).toHaveLength(junk.length)
@@ -184,34 +199,58 @@ describe("genuine tails", () => {
   })
 })
 
-describe("limits", () => {
-  it("labels a cutoff held at the highest the rule allows", () => {
+describe("cap and floor flags", () => {
+  it("flags a cutoff held at its cap", () => {
     // 78 + 2 × 8 = 94, above A+'s 90.
-    const list = cutoffs(78, 8)
-    expect(list[0]).toEqual({ grade: "A+", cutoff: 90, limit: "highest" })
+    expect(cutoffs(78, 8)[0]).toEqual({ grade: "A+", cutoff: 90, clamp: "cap" })
   })
 
-  it("labels a cutoff held at the lowest the rule allows", () => {
+  it("flags a cutoff held at its floor", () => {
     // 40 + -2.5 × 10 = 15, below E's 35.
     expect(cutoffs(40, 10).at(-1)).toEqual({
       grade: "E",
       cutoff: 35,
-      limit: "lowest",
+      clamp: "floor",
     })
   })
 
-  it("leaves cutoffs inside the limits unlabelled", () => {
-    expect(cutoffs(57, 13)[0]).toEqual({ grade: "A+", cutoff: 83 })
+  it("flags cutoffs straight from the formula as null", () => {
+    // 57 + 2 × 13 = 83, inside A+'s 75–90.
+    expect(cutoffs(57, 13)[0]).toEqual({ grade: "A+", cutoff: 83, clamp: null })
   })
 
-  it("carries the label into the grade sheet", () => {
+  it("flags every grade in one class correctly", () => {
+    // mean 57, sd 13: A+ 83, A 71.3 → 72, B 59.6 → 60, C 47.9 → floor 51,
+    // D 36.2 → floor 43, E 24.5 → floor 35.
+    expect(cutoffs(57, 13).map((c) => c.clamp)).toEqual([
+      null,
+      null,
+      null,
+      "floor",
+      "floor",
+      "floor",
+    ])
+  })
+
+  it("gives all-cap flags for a high-scoring subject", () => {
+    // Totals 80–95: average about 87, so every grade's formula is above
+    // its cap.
+    const high = Array.from({ length: 30 }, (_, i) => 80 + (i % 16))
+    const { cutoffs: list } = predictCutoffs(high)
+    expect(list.map((c) => c.clamp)).toEqual(Array(6).fill("cap"))
+    expect(list.map((c) => c.cutoff)).toEqual([90, 82, 74, 66, 58, 50])
+    expect(cappedCount(list)).toBe(6)
+  })
+
+  it("carries the flag into the grade sheet", () => {
     const bands = gradeBands(cutoffs(78, 8))
-    expect(bands[0]).toEqual({
-      grade: "A+",
-      band: "90 and above",
-      limit: "highest",
+    expect(bands[0]).toEqual({ grade: "A+", from: 90, to: null, clamp: "cap" })
+    expect(bands.at(-1)).toEqual({
+      grade: "F",
+      from: null,
+      to: 49,
+      clamp: null,
     })
-    expect(bands.at(-1)).toEqual({ grade: "F", band: "below 50" })
   })
 })
 
@@ -222,19 +261,19 @@ describe("workingText", () => {
     ).toBe("Average 55.2, spread 13.1 → A+ = 55.2 + 2 × 13.1 = 81.4 → 82")
   })
 
-  it("says when A+ is held at its highest", () => {
+  it("says when A+ is held at its cap", () => {
     expect(
       workingText({ mean: 66.9, spread: 12.8, cutoffs: cutoffs(66.9, 12.8) })
     ).toBe(
-      "Average 66.9, spread 12.8 → A+ = 66.9 + 2 × 12.8 = 92.5, above the highest the rule allows → 90"
+      "Average 66.9, spread 12.8 → A+ = 66.9 + 2 × 12.8 = 92.5, above the maximum the rule allows → 90"
     )
   })
 
-  it("says when A+ is held at its lowest", () => {
+  it("says when A+ is held at its floor", () => {
     expect(
       workingText({ mean: 60.0, spread: 5.0, cutoffs: cutoffs(60, 5) })
     ).toBe(
-      "Average 60.0, spread 5.0 → A+ = 60.0 + 2 × 5.0 = 70.0, below the lowest the rule allows → 75"
+      "Average 60.0, spread 5.0 → A+ = 60.0 + 2 × 5.0 = 70.0, below the minimum the rule allows → 75"
     )
   })
 
@@ -247,46 +286,51 @@ describe("workingText", () => {
 })
 
 const PREDICTED: Cutoff[] = [
-  { grade: "A+", cutoff: 88 },
-  { grade: "A", cutoff: 76 },
-  { grade: "B", cutoff: 65 },
-  { grade: "C", cutoff: 54 },
-  { grade: "D", cutoff: 46 },
-  { grade: "E", cutoff: 38 },
+  { grade: "A+", cutoff: 88, clamp: null },
+  { grade: "A", cutoff: 76, clamp: null },
+  { grade: "B", cutoff: 65, clamp: null },
+  { grade: "C", cutoff: 54, clamp: null },
+  { grade: "D", cutoff: 46, clamp: null },
+  { grade: "E", cutoff: 38, clamp: null },
 ]
 
 describe("gradeBands", () => {
   it("shows each grade's totals like a grade sheet, with no gaps", () => {
     expect(gradeBands(PREDICTED)).toEqual([
-      { grade: "A+", band: "88 and above" },
-      { grade: "A", band: "76–87" },
-      { grade: "B", band: "65–75" },
-      { grade: "C", band: "54–64" },
-      { grade: "D", band: "46–53" },
-      { grade: "E", band: "38–45" },
-      { grade: "F", band: "below 38" },
+      { grade: "A+", from: 88, to: null, clamp: null },
+      { grade: "A", from: 76, to: 87, clamp: null },
+      { grade: "B", from: 65, to: 75, clamp: null },
+      { grade: "C", from: 54, to: 64, clamp: null },
+      { grade: "D", from: 46, to: 53, clamp: null },
+      { grade: "E", from: 38, to: 45, clamp: null },
+      { grade: "F", from: null, to: 37, clamp: null },
     ])
   })
 
   it("works for the fixed lab cutoffs", () => {
     const bands = gradeBands(LAB_CUTOFFS)
-    expect(bands[0]).toEqual({ grade: "A+", band: "90 and above" })
-    expect(bands[1]).toEqual({ grade: "A", band: "80–89" })
-    expect(bands.at(-1)).toEqual({ grade: "F", band: "below 40" })
+    expect(bands[0]).toEqual({ grade: "A+", from: 90, to: null, clamp: null })
+    expect(bands[1]).toEqual({ grade: "A", from: 80, to: 89, clamp: null })
+    expect(bands.at(-1)).toEqual({
+      grade: "F",
+      from: null,
+      to: 39,
+      clamp: null,
+    })
   })
 
   it("handles a grade with one total, or none", () => {
     const squeezed: Cutoff[] = [
-      { grade: "A+", cutoff: 80 },
-      { grade: "A", cutoff: 79 },
-      { grade: "B", cutoff: 79 },
-      { grade: "C", cutoff: 60 },
-      { grade: "D", cutoff: 50 },
-      { grade: "E", cutoff: 40 },
+      { grade: "A+", cutoff: 80, clamp: null },
+      { grade: "A", cutoff: 79, clamp: null },
+      { grade: "B", cutoff: 79, clamp: null },
+      { grade: "C", cutoff: 60, clamp: null },
+      { grade: "D", cutoff: 50, clamp: null },
+      { grade: "E", cutoff: 40, clamp: null },
     ]
     const bands = gradeBands(squeezed)
-    expect(bands[1]).toEqual({ grade: "A", band: "79" })
-    expect(bands[2]).toEqual({ grade: "B", band: "none" })
+    expect(bands[1]).toEqual({ grade: "A", from: 79, to: 79, clamp: null })
+    expect(bands[2]).toEqual({ grade: "B", from: null, to: null, clamp: null })
   })
 })
 
@@ -303,12 +347,12 @@ describe("confidenceLabel", () => {
 describe("lab subjects (fixed cutoffs)", () => {
   it("lists A+ 90 down to E 40, in grade order", () => {
     expect(LAB_CUTOFFS).toEqual([
-      { grade: "A+", cutoff: 90 },
-      { grade: "A", cutoff: 80 },
-      { grade: "B", cutoff: 70 },
-      { grade: "C", cutoff: 60 },
-      { grade: "D", cutoff: 50 },
-      { grade: "E", cutoff: 40 },
+      { grade: "A+", cutoff: 90, clamp: null },
+      { grade: "A", cutoff: 80, clamp: null },
+      { grade: "B", cutoff: 70, clamp: null },
+      { grade: "C", cutoff: 60, clamp: null },
+      { grade: "D", cutoff: 50, clamp: null },
+      { grade: "E", cutoff: 40, clamp: null },
     ])
   })
 

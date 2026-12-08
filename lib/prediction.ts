@@ -37,14 +37,14 @@ export const GRADE_RULES = [
 
 export type CutoffGrade = (typeof GRADE_RULES)[number]["grade"] // A+ … E
 
-// The lowest total that gets each grade, e.g. { grade: "A+", cutoff: 83 }.
-// `limit` is set when the formula went past the grade's [lo, hi] limits and
-// the cutoff was held at one: "highest" (held at hi) or "lowest" (at lo).
-export type Cutoff = {
-  grade: CutoffGrade
-  cutoff: number
-  limit?: "highest" | "lowest"
-}
+// Whether a cutoff came straight from the formula (null) or the formula
+// went past the grade's limits and the cutoff was held at one:
+// "cap" = its upper limit (hi, e.g. A+ 90), "floor" = its lower limit (lo).
+export type Clamp = "cap" | "floor" | null
+
+// The lowest total that gets each grade, e.g. { grade: "A+", cutoff: 83,
+// clamp: null }.
+export type Cutoff = { grade: CutoffGrade; cutoff: number; clamp: Clamp }
 
 export type Confidence = "low" | "medium" | "high"
 
@@ -52,12 +52,12 @@ export type Confidence = "low" | "medium" | "high"
 // the class scores (as described in rankpredictor.in's GPA calculator notes:
 // "Lab Subjects (always absolute)"). Totals are out of 100 (60 + 40).
 export const LAB_CUTOFFS: Cutoff[] = [
-  { grade: "A+", cutoff: 90 },
-  { grade: "A", cutoff: 80 },
-  { grade: "B", cutoff: 70 },
-  { grade: "C", cutoff: 60 },
-  { grade: "D", cutoff: 50 },
-  { grade: "E", cutoff: 40 },
+  { grade: "A+", cutoff: 90, clamp: null },
+  { grade: "A", cutoff: 80, clamp: null },
+  { grade: "B", cutoff: 70, clamp: null },
+  { grade: "C", cutoff: 60, clamp: null },
+  { grade: "D", cutoff: 50, clamp: null },
+  { grade: "E", cutoff: 40, clamp: null },
 ]
 
 // A lab total's grade, e.g. 85 → "A", 39 → "F".
@@ -86,15 +86,21 @@ function ceilClean(x: number): number {
 }
 
 // The cutoff for each grade from the class average and spread.
-// e.g. cutoffs(57, 13) → A+ 83, A 72, B 60, C 51, D 43, E 35
+// e.g. cutoffs(57, 13) → A+ 83, A 72, B 60, C 51, D 43, E 35 (floor)
 export function cutoffs(mean: number, spread: number): Cutoff[] {
   return GRADE_RULES.map((rule) => {
     const raw = mean + rule.k * spread
     const cutoff = ceilClean(Math.min(rule.hi, Math.max(rule.lo, raw)))
-    if (raw >= rule.hi) return { grade: rule.grade, cutoff, limit: "highest" }
-    if (raw <= rule.lo) return { grade: rule.grade, cutoff, limit: "lowest" }
-    return { grade: rule.grade, cutoff }
+    const clamp: Clamp =
+      raw >= rule.hi ? "cap" : raw <= rule.lo ? "floor" : null
+    return { grade: rule.grade, cutoff, clamp }
   })
+}
+
+// How many grades are held at their cap, e.g. for "most cutoffs here are
+// at their maximum".
+export function cappedCount(cutoffList: Cutoff[]): number {
+  return cutoffList.filter((c) => c.clamp === "cap").length
 }
 
 // The mean and population standard deviation of some totals (at least one).
@@ -156,7 +162,7 @@ export function predictCutoffs(totals: number[]): {
 // The A+ working with this subject's numbers, for "How this works", e.g.
 //   "Average 55.2, spread 13.1 → A+ = 55.2 + 2 × 13.1 = 81.4 → 82"
 // and when the limit kicks in:
-//   "... = 92.5, above the highest the rule allows → 90"
+//   "... = 92.5, above the maximum the rule allows → 90"
 export function workingText(prediction: {
   mean: number
   spread: number
@@ -167,10 +173,10 @@ export function workingText(prediction: {
   const top = list[0]
   const raw = round1(mean + rule.k * spread) // exact: both are 1-decimal
   const start = `Average ${mean.toFixed(1)}, spread ${spread.toFixed(1)} → A+ = ${mean.toFixed(1)} + ${rule.k} × ${spread.toFixed(1)} = ${raw.toFixed(1)}`
-  if (top.limit === "highest")
-    return `${start}, above the highest the rule allows → ${top.cutoff}`
-  if (top.limit === "lowest")
-    return `${start}, below the lowest the rule allows → ${top.cutoff}`
+  if (top.clamp === "cap")
+    return `${start}, above the maximum the rule allows → ${top.cutoff}`
+  if (top.clamp === "floor")
+    return `${start}, below the minimum the rule allows → ${top.cutoff}`
   return `${start} → ${top.cutoff}`
 }
 
@@ -200,30 +206,31 @@ export function predictedGrade(total: number, cutoffList: Cutoff[]): Grade {
   )
 }
 
-// One row of the grade sheet: a grade, the totals it covers, and `limit`
-// when its cutoff was held at the highest/lowest the rule allows.
+// One row of the grade sheet: a grade and the totals it covers, from its
+// cutoff `from` up to `to`. A+ has no `to` ("and above"); F has no `from`
+// ("below ..."); a grade squeezed out by the one above has neither ("none").
+// `clamp` says whether `from` was held at the grade's cap or floor.
 export type GradeBand = {
   grade: Grade
-  band: string
-  limit?: "highest" | "lowest"
+  from: number | null
+  to: number | null
+  clamp: Clamp
 }
 
 // The band of totals each grade covers, the way a grade sheet shows it:
-//   A+ "88 and above", A "80–87", ..., E "48–55", F "below 48".
-// Works for the predicted cutoffs and the fixed lab ones. A grade whose
-// cutoff equals the one above it gets no totals at all: "none".
+//   A+ 88 and above, A 80–87, ..., E 48–55, F below 48.
+// Works for the predicted cutoffs and the fixed lab ones.
 export function gradeBands(cutoffList: Cutoff[]): GradeBand[] {
   const bands: GradeBand[] = cutoffList.map((c, g) => {
-    const limit = c.limit ? { limit: c.limit } : {}
     if (g === 0)
-      return { grade: c.grade, band: `${c.cutoff} and above`, ...limit }
+      return { grade: c.grade, from: c.cutoff, to: null, clamp: c.clamp }
     const top = cutoffList[g - 1].cutoff - 1 // one below the grade above
-    if (top < c.cutoff) return { grade: c.grade, band: "none", ...limit }
-    if (top === c.cutoff)
-      return { grade: c.grade, band: String(c.cutoff), ...limit }
-    return { grade: c.grade, band: `${c.cutoff}–${top}`, ...limit }
+    if (top < c.cutoff)
+      return { grade: c.grade, from: null, to: null, clamp: c.clamp }
+    return { grade: c.grade, from: c.cutoff, to: top, clamp: c.clamp }
   })
-  bands.push({ grade: "F", band: `below ${cutoffList.at(-1)?.cutoff ?? 35}` })
+  const lowest = cutoffList.at(-1)?.cutoff ?? 35
+  bands.push({ grade: "F", from: null, to: lowest - 1, clamp: null })
   return bands
 }
 

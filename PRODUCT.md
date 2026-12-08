@@ -61,10 +61,13 @@ of hidden.
   internal 60 (lab mid-sem inside it), end-sem 40, with fixed grade
   cutoffs (A+ 90, A 80, B 70, C 60, D 50, E 40). Every total is out of 100.
 - Theory cutoffs are predicted from the class mean and SD with the rule
-  from u/Super382946's Desmos graph (credited on the page): one cutoff per
-  grade (ranges confused students), with a confidence label from the
-  sample size. Always labelled an
-  unofficial estimate from self-reported marks that may run high.
+  from u/Super382946's Desmos graph (credited on the page), after
+  winsorizing the totals (clamped to Q1 − 1.5·IQR / Q3 + 1.5·IQR) so junk
+  entries can't drag them. One cutoff per grade (ranges confused
+  students); cutoffs held at a grade's cap or floor say "(max)"/"(min)",
+  with a note when most are capped. A confidence label from the sample
+  size. Always labelled an unofficial estimate from self-reported marks
+  that may run high.
 - Each elective, flexible-core or minor option has its own subject page.
 - Grades: A+, A, B, C, D, E, F. Terms students use: "Sem 5", "mid-sem",
   "end-sem", "internal", "cutoff", "flexible core", "program elective".
