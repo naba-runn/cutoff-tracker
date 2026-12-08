@@ -1,5 +1,5 @@
-// The predicted cutoffs: the lowest total for each grade, and how
-// confident that is. Once this browser has submitted, the student's likely
+// The predicted cutoffs as a grade sheet (A+ 88 and above, A 80–87, ...),
+// how far they could move, and how confident that is. Once this browser has submitted, the student's likely
 // grade comes first, big (<YourResult>), and their row is marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
@@ -10,6 +10,7 @@ import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
   MEDIUM_CONFIDENCE_FROM,
+  gradeBands,
   predictedGrade,
   type Confidence,
   type Grade,
@@ -22,6 +23,12 @@ const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
   medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} submissions`,
   high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ submissions`,
+}
+
+// e.g. "Cutoffs could shift up to 3 marks either way."
+function shiftText(shift: number): string {
+  if (shift === 0) return "Cutoffs are unlikely to move."
+  return `Cutoffs could shift up to ${shift} ${shift === 1 ? "mark" : "marks"} either way.`
 }
 
 type PredictedCutoffsProps = {
@@ -60,31 +67,13 @@ export function PredictedCutoffs({
         {showTitle && (
           <h3 className="text-sm font-medium">Predicted cutoffs</h3>
         )}
-        <p className="text-sm text-muted-foreground">
-          {CONFIDENCE_TEXT[prediction.confidence]}
+        <p className="text-sm text-pretty text-muted-foreground">
+          {CONFIDENCE_TEXT[prediction.confidence]}.{" "}
+          {shiftText(prediction.shift)}
         </p>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <p className="print-label text-muted-foreground">
-          Lowest total for each grade, out of 100
-        </p>
-        <GradeChips
-          label="Lowest total for each grade, out of 100"
-          chips={[
-            ...prediction.cutoffs.map((c) => ({
-              grade: c.grade,
-              cutoff: String(c.cutoff),
-            })),
-            // F is anything under E's cutoff: say the number, not "below E".
-            {
-              grade: "F" as const,
-              cutoff: `below ${prediction.cutoffs.at(-1)?.cutoff ?? 35}`,
-            },
-          ]}
-          yours={yourGrade ? [yourGrade] : []}
-        />
-      </div>
+      <GradeBands bands={gradeBands(prediction.cutoffs)} yours={yourGrade} />
 
       {subjectName && (
         <ShareButton subjectName={subjectName} variant="default" />
@@ -124,8 +113,10 @@ export function PredictedCutoffs({
           </p>
           <p>
             We only know the totals students submitted, so we use their average
-            and spread in place of the whole class&apos;s. The fewer
-            submissions, the more the real cutoffs could differ by a few marks.
+            and spread in place of the whole class&apos;s. To see how far that
+            could be off, we try 1000 &quot;what if&quot; classes picked at
+            random from the submitted totals: the shift is how far most of their
+            cutoffs land from ours. More submissions make it smaller.
           </p>
         </div>
       </details>
@@ -133,33 +124,47 @@ export function PredictedCutoffs({
   )
 }
 
-// The cutoffs as a row of printed chips, e.g. [A+ 88] [A 80] ...
-// The student's own grade is filled in, like their bubble. Also used by the
+// The cutoffs as a grade sheet: one row per grade with the totals it
+// covers, e.g. A+ | 88 and above, A | 80–87, ... F | below 48.
+// The student's own row is filled in, like their bubble. Also used by the
 // lab cutoffs (components/lab-cutoffs.tsx).
-export function GradeChips({
-  label,
-  chips,
+export function GradeBands({
+  bands,
   yours,
 }: {
-  label: string // what the numbers are, for screen readers
-  chips: { grade: Grade; cutoff: string }[]
-  yours: Grade[] // the grades to fill in (none before submitting)
+  bands: { grade: Grade; band: string }[] // from gradeBands()
+  yours: Grade | null // the row to fill in (none before submitting)
 }) {
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-1.5">
-      {chips.map(({ grade, cutoff }) => {
-        const mine = yours.includes(grade)
-        return (
-          <li
-            key={grade}
-            className={`flex items-baseline gap-1.5 border-2 border-primary px-2.5 py-1.5 ${mine ? "bg-primary text-primary-foreground" : ""}`}
-          >
-            <span className="font-extrabold">{grade}</span>
-            <span className="text-sm font-medium">{cutoff}</span>
-            {mine && <span className="sr-only">(your grade)</span>}
-          </li>
-        )
-      })}
-    </ul>
+    <table className="w-full max-w-xs border-2 border-primary text-left">
+      <caption className="sr-only">Total out of 100 for each grade</caption>
+      <thead>
+        <tr className="border-b-2 border-primary">
+          <th scope="col" className="print-label w-16 px-3 py-1.5">
+            Grade
+          </th>
+          <th scope="col" className="print-label px-3 py-1.5">
+            Total, out of 100
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {bands.map(({ grade, band }) => {
+          const mine = grade === yours
+          return (
+            <tr
+              key={grade}
+              className={`border-b border-border last:border-b-0 ${mine ? "bg-primary text-primary-foreground" : ""}`}
+            >
+              <th scope="row" className="px-3 py-1.5 font-extrabold">
+                {grade}
+                {mine && <span className="sr-only"> (your grade)</span>}
+              </th>
+              <td className="px-3 py-1.5 font-medium tabular-nums">{band}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }

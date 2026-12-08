@@ -8,8 +8,11 @@ import {
   LAB_CUTOFFS,
   labGrade,
   meanAndSd,
+  cutoffShift,
+  gradeBands,
   predictCutoffs,
   predictedGrade,
+  seededRandom,
   type Cutoff,
 } from "@/lib/prediction"
 
@@ -113,6 +116,95 @@ describe("predictCutoffs", () => {
   })
 })
 
+const PREDICTED: Cutoff[] = [
+  { grade: "A+", cutoff: 88 },
+  { grade: "A", cutoff: 76 },
+  { grade: "B", cutoff: 65 },
+  { grade: "C", cutoff: 54 },
+  { grade: "D", cutoff: 46 },
+  { grade: "E", cutoff: 38 },
+]
+
+describe("seededRandom", () => {
+  it("gives the same numbers for the same seed", () => {
+    const a = seededRandom(42)
+    const b = seededRandom(42)
+    const first = [a(), a(), a()]
+    expect([b(), b(), b()]).toEqual(first)
+  })
+
+  it("gives different numbers for different seeds", () => {
+    expect(seededRandom(1)()).not.toBe(seededRandom(2)())
+  })
+
+  it("stays between 0 (inclusive) and 1 (exclusive)", () => {
+    const random = seededRandom(7)
+    for (let i = 0; i < 1000; i++) {
+      const x = random()
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x).toBeLessThan(1)
+    }
+  })
+})
+
+describe("cutoffShift", () => {
+  it("gives exactly the same shift for the same seed", () => {
+    expect(cutoffShift(CLASS, { seed: 123 })).toBe(
+      cutoffShift(CLASS, { seed: 123 })
+    )
+  })
+
+  it("is a few marks for a spread-out class of 40", () => {
+    const shift = cutoffShift(CLASS)
+    expect(shift).toBeGreaterThan(0)
+    expect(shift).toBeLessThan(10)
+  })
+
+  it("is 0 when every total is the same", () => {
+    expect(cutoffShift(Array(20).fill(60))).toBe(0)
+  })
+
+  it("shrinks with more submissions like these", () => {
+    const bigger = [...CLASS, ...CLASS, ...CLASS, ...CLASS]
+    expect(cutoffShift(bigger)).toBeLessThanOrEqual(cutoffShift(CLASS))
+  })
+})
+
+describe("gradeBands", () => {
+  it("shows each grade's totals like a grade sheet, with no gaps", () => {
+    expect(gradeBands(PREDICTED)).toEqual([
+      { grade: "A+", band: "88 and above" },
+      { grade: "A", band: "76–87" },
+      { grade: "B", band: "65–75" },
+      { grade: "C", band: "54–64" },
+      { grade: "D", band: "46–53" },
+      { grade: "E", band: "38–45" },
+      { grade: "F", band: "below 38" },
+    ])
+  })
+
+  it("works for the fixed lab cutoffs", () => {
+    const bands = gradeBands(LAB_CUTOFFS)
+    expect(bands[0]).toEqual({ grade: "A+", band: "90 and above" })
+    expect(bands[1]).toEqual({ grade: "A", band: "80–89" })
+    expect(bands.at(-1)).toEqual({ grade: "F", band: "below 40" })
+  })
+
+  it("handles a grade with one total, or none", () => {
+    const squeezed: Cutoff[] = [
+      { grade: "A+", cutoff: 80 },
+      { grade: "A", cutoff: 79 },
+      { grade: "B", cutoff: 79 },
+      { grade: "C", cutoff: 60 },
+      { grade: "D", cutoff: 50 },
+      { grade: "E", cutoff: 40 },
+    ]
+    const bands = gradeBands(squeezed)
+    expect(bands[1]).toEqual({ grade: "A", band: "79" })
+    expect(bands[2]).toEqual({ grade: "B", band: "none" })
+  })
+})
+
 describe("confidenceLabel", () => {
   it("goes low → medium → high with more submissions", () => {
     expect(confidenceLabel(15)).toBe("low")
@@ -156,15 +248,6 @@ describe("lab subjects (fixed cutoffs)", () => {
   })
 })
 
-const PREDICTED: Cutoff[] = [
-  { grade: "A+", cutoff: 88 },
-  { grade: "A", cutoff: 76 },
-  { grade: "B", cutoff: 65 },
-  { grade: "C", cutoff: 54 },
-  { grade: "D", cutoff: 46 },
-  { grade: "E", cutoff: 38 },
-]
-
 describe("predictedGrade", () => {
   it("gives the grade whose cutoff the total reaches", () => {
     expect(predictedGrade(74, PREDICTED)).toBe("B")
@@ -182,7 +265,11 @@ describe("predictedGrade", () => {
 })
 
 describe("gradePhrase", () => {
-  const prediction = { confidence: "medium" as const, cutoffs: PREDICTED }
+  const prediction = {
+    confidence: "medium" as const,
+    cutoffs: PREDICTED,
+    shift: 2,
+  }
 
   it("gives a lab's exact grade from the fixed cutoffs", () => {
     expect(gradePhrase(83, true, null)).toBe("grade A")
