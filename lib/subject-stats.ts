@@ -7,14 +7,14 @@
 //     based on every valid submission (no outliers are removed).
 //     Under 30 submissions, highest/lowest are rounded to the nearest 5
 //     (see lib/privacy.ts) and `extremesRounded` is true.
-//     Also `prediction`: the likely range of each grade's cutoff, and how
-//     confident that is (see lib/prediction.ts). null for lab subjects:
+//     Also `prediction`: each grade's predicted cutoff, how far it could
+//     move, and how confident that is (see lib/prediction.ts). null for lab subjects:
 //     their cutoffs are fixed (LAB_CUTOFFS), not worked out from marks.
 //
 // Only aggregates come out of here, never individual marks.
 
 import { applyPrivacy } from "@/lib/privacy"
-import { bootstrapCutoffs, confidenceLabel } from "@/lib/prediction"
+import { confidenceLabel, cutoffShift, predictCutoffs } from "@/lib/prediction"
 import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
 
 // How long a subject's stats are reused before the database is asked
@@ -35,13 +35,14 @@ export function buildStatsResponse(
   return {
     enough: true,
     ...applyPrivacy(computeStats(totals)),
-    // Only ranges worked out from everyone's totals: no individual marks.
-    // A fixed seed means the same submissions always give the same ranges,
-    // so they don't jump around on every reload.
+    // Only cutoffs worked out from everyone's totals: no individual marks.
     prediction: isLab
       ? null
       : {
-          cutoffs: bootstrapCutoffs(totals, { seed: 1 }),
+          cutoffs: predictCutoffs(totals),
+          // A fixed seed: the same submissions always give the same shift,
+          // so it doesn't jump around on every reload.
+          shift: cutoffShift(totals, { seed: 1 }),
           confidence: confidenceLabel(totals.length),
         },
   }
