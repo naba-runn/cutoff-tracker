@@ -35,6 +35,25 @@
     "branches": ["aiml", "cce", "cs", "dse", "it"]
   },
   {
+    "semester": 3,
+    "subject": "engineering-mathematics-iii",
+    "branches": [
+      "aero",
+      "auto",
+      "biomed",
+      "biotech",
+      "chem",
+      "civil",
+      "cps",
+      "eee",
+      "eni",
+      "industrial",
+      "mech",
+      "mechx",
+      "vlsi"
+    ]
+  },
+  {
     "semester": 4,
     "subject": "database-systems",
     "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
@@ -48,6 +67,25 @@
     "semester": 4,
     "subject": "design-and-analysis-of-algorithms",
     "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 4,
+    "subject": "engineering-mathematics-iv",
+    "branches": [
+      "aero",
+      "auto",
+      "biomed",
+      "biotech",
+      "chem",
+      "civil",
+      "cps",
+      "eee",
+      "eni",
+      "industrial",
+      "mech",
+      "mechx",
+      "vlsi"
+    ]
   },
   {
     "semester": 4,
