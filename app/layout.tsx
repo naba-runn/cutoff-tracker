@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { Analytics } from "@vercel/analytics/next"
 import { Barlow, Barlow_Condensed } from "next/font/google"
 
 import "./globals.css"
@@ -65,6 +66,10 @@ export default function RootLayout({
             <SiteFooter />
           </div>
         </ThemeProvider>
+        {/* Vercel Web Analytics: counts page views (page, country, device
+            type, referrer). No cookies and nothing that identifies a
+            student; see the privacy page. Only sends data on Vercel. */}
+        <Analytics />
       </body>
     </html>
   )

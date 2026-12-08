@@ -1,10 +1,6 @@
-// The footer at the bottom of every page (added in app/layout.tsx).
+// The footer at the bottom of every page (added in app/layout.tsx): the
+// privacy link and the "unofficial" note.
 import Link from "next/link"
-
-// Opens a new issue on the project's GitHub page. Students need a GitHub
-// account to post one.
-const REPORT_PROBLEM_URL =
-  "https://github.com/naba-runn/cutoff-tracker/issues/new"
 
 // Each link is at least 44px tall, so it's easy to tap on a phone.
 const LINK =
@@ -18,15 +14,8 @@ export function SiteFooter() {
         <Link href="/privacy" className={LINK}>
           Privacy
         </Link>
-        <a
-          href={REPORT_PROBLEM_URL}
-          target="_blank" // a new tab, so the student doesn't lose their place
-          rel="noopener noreferrer"
-          className={LINK}
-        >
-          Report a problem
-        </a>
       </nav>
+
       {/* Said on every page: students arrive from shared links and may
           assume a site with the college's name on it is official. */}
       <p className="text-pretty">

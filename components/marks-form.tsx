@@ -87,6 +87,25 @@ declare global {
   }
 }
 
+// How long Submit waits for a bot-check token before giving up.
+const TOKEN_WAIT_MS = 8000
+
+// Resolves with the token as soon as `ref` has one, or null after `ms`.
+function waitForToken(
+  ref: { current: string | null },
+  ms: number
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    const started = Date.now()
+    const timer = setInterval(() => {
+      if (ref.current !== null || Date.now() - started >= ms) {
+        clearInterval(timer)
+        resolve(ref.current)
+      }
+    }, 200)
+  })
+}
+
 const TURNSTILE_SCRIPT =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
 
@@ -176,6 +195,12 @@ export function MarksForm({
   const turnstileWidgetId = useRef<string | null>(null)
   const turnstileTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
+  // The same token, readable inside handleSubmit while it waits for one
+  // (state read there would be stuck at its value when Submit was pressed).
+  const turnstileTokenRef = useRef<string | null>(null)
+  useEffect(() => {
+    turnstileTokenRef.current = turnstileToken
+  }, [turnstileToken])
   const [turnstileError, setTurnstileError] = useState<string | null>(null)
   const [turnstileTimedOut, setTurnstileTimedOut] = useState(false)
 
@@ -303,13 +328,31 @@ export function MarksForm({
       marksToSend.total = Number(total)
     }
 
-    // The bot check hasn't finished yet (or failed): nothing to send.
-    if (turnstileToken === null) {
-      setStatus({ kind: "error", message: missingTokenMessage(turnstileState) })
+    setStatus({ kind: "sending" })
+
+    // No bot-check token yet: still running (slow phone), or it failed
+    // (a network hiccup, sometimes an ad blocker). Give it another go and
+    // wait a few seconds before telling the student anything.
+    let token = turnstileToken
+    if (token === null) {
+      if (
+        (turnstileError !== null || turnstileTimedOut) &&
+        turnstileWidgetId.current
+      ) {
+        setTurnstileError(null)
+        setTurnstileTimedOut(false)
+        window.turnstile?.reset(turnstileWidgetId.current)
+      }
+      token = await waitForToken(turnstileTokenRef, TOKEN_WAIT_MS)
+    }
+    if (token === null) {
+      setStatus({
+        kind: "error",
+        message: missingTokenMessage({ ...turnstileState, timedOut: true }),
+      })
       return
     }
 
-    setStatus({ kind: "sending" })
     // Whether the server answered. The catch below runs for any error, and
     // "couldn't reach the server" is only true if it didn't answer.
     let serverAnswered = false
@@ -325,7 +368,7 @@ export function MarksForm({
           browserId: getBrowserId(),
           mode,
           ...marksToSend,
-          turnstileToken,
+          turnstileToken: token,
         }),
       })
       serverAnswered = true
