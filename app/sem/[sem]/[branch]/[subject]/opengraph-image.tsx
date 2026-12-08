@@ -9,6 +9,7 @@
 import { ImageResponse } from "next/og"
 
 import { previewStatsLine } from "@/lib/share"
+import { poolBranches } from "@/lib/shared-subjects"
 import { getCurrentSession, isSemesterOpen } from "@/lib/session"
 import { MIN_SUBMISSIONS, computeStats } from "@/lib/stats"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
@@ -49,7 +50,7 @@ export default async function Image({
       const totals = await getTotals(
         getCurrentSession(),
         sem,
-        branch.slug,
+        poolBranches(sem, branch.slug, subject.slug),
         subject.slug
       )
       const mean =
