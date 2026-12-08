@@ -20,6 +20,21 @@ describe("poolBranches", () => {
   })
 })
 
+describe("data/shared-subjects.json", () => {
+  it("lists each subject only once per semester", () => {
+    const keys = allSharedSubjects().map((s) => `${s.semester}:${s.subject}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it("never puts a branch in two pools for the same subject", () => {
+    // (Guaranteed by the check above, but spelled out: a branch can only
+    // be in one pool per subject.)
+    for (const s of allSharedSubjects()) {
+      expect(new Set(s.branches).size).toBe(s.branches.length)
+    }
+  })
+})
+
 describe("poolKey", () => {
   it("joins the branches", () => {
     expect(poolKey(["aiml", "cs"])).toBe("aiml+cs")

@@ -1,7 +1,135 @@
 [
   {
+    "semester": 3,
+    "subject": "data-analytics",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 3,
+    "subject": "data-communication-and-computer-networks",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 3,
+    "subject": "data-structures",
+    "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
+  },
+  {
+    "semester": 3,
+    "subject": "data-structures-lab",
+    "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
+  },
+  {
+    "semester": 3,
+    "subject": "digital-systems-and-computer-organization",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 3,
+    "subject": "digital-systems-lab",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 3,
+    "subject": "discrete-mathematical-structures",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 3,
+    "subject": "engineering-mathematics-iii",
+    "branches": [
+      "aero",
+      "auto",
+      "biomed",
+      "biotech",
+      "chem",
+      "civil",
+      "cps",
+      "eee",
+      "eni",
+      "industrial",
+      "mech",
+      "mechx",
+      "vlsi"
+    ]
+  },
+  {
+    "semester": 4,
+    "subject": "database-systems",
+    "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
+  },
+  {
+    "semester": 4,
+    "subject": "database-systems-lab",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 4,
+    "subject": "design-and-analysis-of-algorithms",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 4,
+    "subject": "engineering-mathematics-iv",
+    "branches": [
+      "aero",
+      "auto",
+      "biomed",
+      "biotech",
+      "chem",
+      "civil",
+      "cps",
+      "eee",
+      "eni",
+      "industrial",
+      "mech",
+      "mechx",
+      "vlsi"
+    ]
+  },
+  {
+    "semester": 4,
+    "subject": "introduction-to-artificial-intelligence",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 4,
+    "subject": "object-oriented-software-development-lab",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
+    "semester": 4,
+    "subject": "operating-systems",
+    "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
+  },
+  {
+    "semester": 4,
+    "subject": "operating-systems-lab",
+    "branches": ["aiml", "cce", "cs", "dse", "it", "mnc"]
+  },
+  {
+    "semester": 4,
+    "subject": "probability-and-optimization",
+    "branches": ["aiml", "cce", "cs", "dse", "it"]
+  },
+  {
     "semester": 5,
     "subject": "essentials-of-management",
     "branches": ["cs", "it", "cce", "aiml"]
+  },
+  {
+    "semester": 5,
+    "subject": "finite-automata-and-compiler-design",
+    "branches": ["aiml", "cs"]
+  },
+  {
+    "semester": 5,
+    "subject": "machine-learning",
+    "branches": ["aiml", "cs"]
+  },
+  {
+    "semester": 5,
+    "subject": "parallel-computer-architecture-and-programming",
+    "branches": ["aiml", "cs"]
   }
 ]
