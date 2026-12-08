@@ -16,7 +16,7 @@ describe("poolBranches", () => {
   })
 
   it("leaves other subjects unpooled", () => {
-    expect(poolBranches(5, "it", "information-security")).toEqual(["it"])
+    expect(poolBranches(5, "it", "embedded-systems")).toEqual(["it"])
   })
 })
 

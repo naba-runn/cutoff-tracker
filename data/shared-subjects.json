@@ -124,6 +124,16 @@
   },
   {
     "semester": 5,
+    "subject": "information-security",
+    "branches": ["cce", "it"]
+  },
+  {
+    "semester": 5,
+    "subject": "information-security-lab",
+    "branches": ["cce", "it"]
+  },
+  {
+    "semester": 5,
     "subject": "machine-learning",
     "branches": ["aiml", "cs"]
   },
