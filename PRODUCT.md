@@ -61,9 +61,8 @@ of hidden.
   internal 60 (lab mid-sem inside it), end-sem 40, with fixed grade
   cutoffs (A+ 90, A 80, B 70, C 60, D 50, E 40). Every total is out of 100.
 - Theory cutoffs are predicted from the class mean and SD with the rule
-  from u/Super382946's Desmos graph (credited on the page): one cutoff per
-  grade (ranges confused students), with a confidence label from the
-  sample size. Always labelled an
+  from u/Super382946's Desmos graph (credited on the page), with bootstrap
+  ranges and a confidence label from the sample size. Always labelled an
   unofficial estimate from self-reported marks that may run high.
 - Each elective, flexible-core or minor option has its own subject page.
 - Grades: A+, A, B, C, D, E, F. Terms students use: "Sem 5", "mid-sem",
@@ -97,7 +96,7 @@ of hidden.
 1. **Lead with what the page can do now.** Under 15 submissions, the marks
    form leads and the stats are the reward still to unlock. Once stats
    unlock, the cutoffs lead and the form asks students to add theirs.
-2. **Be honest about uncertainty.** Show the confidence label, sample size and the
+2. **Be honest about uncertainty.** Show ranges, sample size and the
    self-reporting bias. Never present an estimate as an official cutoff.
 3. **Anonymity you can see.** No accounts, no individual entries, and the
    privacy thresholds explained in plain words. Trust is why students
