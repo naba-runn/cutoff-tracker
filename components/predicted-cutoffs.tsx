@@ -1,4 +1,4 @@
-// The predicted cutoffs: the likely range of each grade's cutoff and how
+// The predicted cutoffs: the lowest total for each grade, and how
 // confident that is. Once this browser has submitted, the student's likely
 // grade comes first, big (<YourResult>), and their row is marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
@@ -10,12 +10,9 @@ import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
   MEDIUM_CONFIDENCE_FROM,
-  gradeRangeText,
-  gradesBetween,
-  predictedGradeRange,
-  type Grade,
+  predictedGrade,
   type Confidence,
-  type CutoffRange,
+  type Grade,
   type Prediction,
 } from "@/lib/prediction"
 
@@ -25,13 +22,6 @@ const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
   medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} submissions`,
   high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ submissions`,
-}
-
-// e.g. "78–83", or "80" when both ends are the same.
-function rangeText(range: CutoffRange): string {
-  return range.low === range.high
-    ? String(range.low)
-    : `${range.low}–${range.high}`
 }
 
 type PredictedCutoffsProps = {
@@ -51,19 +41,15 @@ export function PredictedCutoffs({
   showTitle = true,
   subjectName,
 }: PredictedCutoffsProps) {
-  const yourGrades =
-    yourTotal === null
-      ? null
-      : predictedGradeRange(yourTotal, prediction.cutoffs)
-  // The table rows to mark as "you" (one, or two on a boundary).
-  const yourRows: Grade[] = yourGrades ? gradesBetween(yourGrades) : []
+  const yourGrade: Grade | null =
+    yourTotal === null ? null : predictedGrade(yourTotal, prediction.cutoffs)
 
   return (
     <div className="flex flex-col gap-3">
       {/* Your likely grade first: it's what you came for. */}
-      {yourTotal !== null && yourGrades !== null && (
+      {yourTotal !== null && yourGrade !== null && (
         <YourResult
-          grade={gradeRangeText(yourGrades)}
+          grade={yourGrade}
           exact={false}
           total={yourTotal}
           percentile={yourPercentile}
@@ -79,21 +65,26 @@ export function PredictedCutoffs({
         </p>
       </div>
 
-      <GradeChips
-        label="Likely cutoff for each grade (total out of 100)"
-        chips={[
-          ...prediction.cutoffs.map((range) => ({
-            grade: range.grade,
-            cutoff: rangeText(range),
-          })),
-          // F is anything under E's cutoff: say the number, not "below E".
-          {
-            grade: "F" as const,
-            cutoff: `below ${prediction.cutoffs.at(-1)?.low ?? 35}`,
-          },
-        ]}
-        yours={yourRows}
-      />
+      <div className="flex flex-col gap-1.5">
+        <p className="print-label text-muted-foreground">
+          Lowest total for each grade, out of 100
+        </p>
+        <GradeChips
+          label="Lowest total for each grade, out of 100"
+          chips={[
+            ...prediction.cutoffs.map((c) => ({
+              grade: c.grade,
+              cutoff: String(c.cutoff),
+            })),
+            // F is anything under E's cutoff: say the number, not "below E".
+            {
+              grade: "F" as const,
+              cutoff: `below ${prediction.cutoffs.at(-1)?.cutoff ?? 35}`,
+            },
+          ]}
+          yours={yourGrade ? [yourGrade] : []}
+        />
+      </div>
 
       {subjectName && (
         <ShareButton subjectName={subjectName} variant="default" />
@@ -132,10 +123,9 @@ export function PredictedCutoffs({
             k = 2, between 75 and 90.
           </p>
           <p>
-            Only some students submit, so we try 1000 &quot;what if&quot;
-            classes made by picking from the submitted totals at random, and
-            show the range where the middle 80% of their cutoffs fall. More
-            submissions make the ranges narrower.
+            We only know the totals students submitted, so we use their average
+            and spread in place of the whole class&apos;s. The fewer
+            submissions, the more the real cutoffs could differ by a few marks.
           </p>
         </div>
       </details>
@@ -143,7 +133,7 @@ export function PredictedCutoffs({
   )
 }
 
-// The cutoffs as a row of printed chips, e.g. [A+ 87–90] [A 75–82] ...
+// The cutoffs as a row of printed chips, e.g. [A+ 88] [A 80] ...
 // The student's own grade is filled in, like their bubble. Also used by the
 // lab cutoffs (components/lab-cutoffs.tsx).
 export function GradeChips({

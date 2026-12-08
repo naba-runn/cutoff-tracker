@@ -2,18 +2,15 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  bootstrapCutoffs,
   gradePhrase,
-  gradeRangeText,
-  gradesBetween,
   confidenceLabel,
   cutoffs,
   LAB_CUTOFFS,
   labGrade,
   meanAndSd,
-  predictedGradeRange,
-  seededRandom,
-  type CutoffRange,
+  predictCutoffs,
+  predictedGrade,
+  type Cutoff,
 } from "@/lib/prediction"
 
 // cutoffs() as a plain object, e.g. { "A+": 83, A: 72, ... }, for readable tests.
@@ -88,68 +85,30 @@ describe("meanAndSd", () => {
   })
 })
 
-describe("seededRandom", () => {
-  it("gives the same numbers for the same seed", () => {
-    const a = seededRandom(42)
-    const b = seededRandom(42)
-    const first = [a(), a(), a()]
-    expect([b(), b(), b()]).toEqual(first)
-  })
-
-  it("gives different numbers for different seeds", () => {
-    expect(seededRandom(1)()).not.toBe(seededRandom(2)())
-  })
-
-  it("stays between 0 (inclusive) and 1 (exclusive)", () => {
-    const random = seededRandom(7)
-    for (let i = 0; i < 1000; i++) {
-      const x = random()
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x).toBeLessThan(1)
-    }
-  })
-})
-
 // A made-up class of 40 totals, spread from about 30 to about 95.
 const CLASS = Array.from({ length: 40 }, (_, i) => 30 + ((i * 37) % 66))
 
-describe("bootstrapCutoffs", () => {
-  it("gives exactly the same ranges for the same seed", () => {
-    expect(bootstrapCutoffs(CLASS, { seed: 123 })).toEqual(
-      bootstrapCutoffs(CLASS, { seed: 123 })
-    )
-  })
-
-  it("returns a range for every grade from A+ to E, in order", () => {
-    const ranges = bootstrapCutoffs(CLASS)
-    expect(ranges.map((r) => r.grade)).toEqual(["A+", "A", "B", "C", "D", "E"])
-  })
-
-  it("puts the cutoff from the real mean and sd inside each range", () => {
+describe("predictCutoffs", () => {
+  it("applies the rule to the submitted totals' mean and sd", () => {
     const { mean, sd } = meanAndSd(CLASS)
-    const direct = cutoffs(mean, sd)
-    bootstrapCutoffs(CLASS).forEach((range, g) => {
-      expect(range.low).toBeLessThanOrEqual(range.high)
-      expect(direct[g].cutoff).toBeGreaterThanOrEqual(range.low)
-      expect(direct[g].cutoff).toBeLessThanOrEqual(range.high)
-    })
+    expect(predictCutoffs(CLASS)).toEqual(cutoffs(mean, sd))
   })
 
-  it("has no spread when every total is the same", () => {
-    // mean 60, sd 0 → every resample gives the same cutoffs.
-    const ranges = bootstrapCutoffs(Array(20).fill(60))
-    expect(ranges.find((r) => r.grade === "B")).toEqual({
-      grade: "B",
-      low: 60,
-      high: 60,
-    })
+  it("gives one cutoff for every grade from A+ to E, in order", () => {
+    expect(predictCutoffs(CLASS).map((c) => c.grade)).toEqual([
+      "A+",
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+    ])
   })
 
   it("keeps cutoffs in grade order (A+ ≥ A ≥ … ≥ E)", () => {
-    const ranges = bootstrapCutoffs(CLASS)
-    for (let g = 1; g < ranges.length; g++) {
-      expect(ranges[g - 1].low).toBeGreaterThanOrEqual(ranges[g].low)
-      expect(ranges[g - 1].high).toBeGreaterThanOrEqual(ranges[g].high)
+    const list = predictCutoffs(CLASS)
+    for (let g = 1; g < list.length; g++) {
+      expect(list[g - 1].cutoff).toBeGreaterThanOrEqual(list[g].cutoff)
     }
   })
 })
@@ -197,75 +156,42 @@ describe("lab subjects (fixed cutoffs)", () => {
   })
 })
 
-describe("predictedGradeRange", () => {
-  const ranges: CutoffRange[] = [
-    { grade: "A+", low: 85, high: 88 },
-    { grade: "A", low: 72, high: 76 },
-    { grade: "B", low: 62, high: 65 },
-    { grade: "C", low: 52, high: 54 },
-    { grade: "D", low: 44, high: 46 },
-    { grade: "E", low: 36, high: 38 },
-  ]
+const PREDICTED: Cutoff[] = [
+  { grade: "A+", cutoff: 88 },
+  { grade: "A", cutoff: 76 },
+  { grade: "B", cutoff: 65 },
+  { grade: "C", cutoff: 54 },
+  { grade: "D", cutoff: 46 },
+  { grade: "E", cutoff: 38 },
+]
 
-  it("gives two grades when a total sits inside a cutoff's range", () => {
-    expect(predictedGradeRange(74, ranges)).toEqual({ best: "A", worst: "B" })
-  })
-
-  it("gives one grade when a total is clear of every range", () => {
-    expect(predictedGradeRange(80, ranges)).toEqual({ best: "A", worst: "A" })
+describe("predictedGrade", () => {
+  it("gives the grade whose cutoff the total reaches", () => {
+    expect(predictedGrade(74, PREDICTED)).toBe("B")
+    expect(predictedGrade(80, PREDICTED)).toBe("A")
   })
 
   it("counts a total exactly on a cutoff as that grade", () => {
-    expect(predictedGradeRange(76, ranges)).toEqual({ best: "A", worst: "A" })
+    expect(predictedGrade(76, PREDICTED)).toBe("A")
   })
 
   it("covers the top and bottom", () => {
-    expect(predictedGradeRange(100, ranges)).toEqual({
-      best: "A+",
-      worst: "A+",
-    })
-    expect(predictedGradeRange(37, ranges)).toEqual({ best: "E", worst: "F" })
-    expect(predictedGradeRange(10, ranges)).toEqual({ best: "F", worst: "F" })
-  })
-})
-
-describe("gradeRangeText", () => {
-  it("shows one grade when both ends agree", () => {
-    expect(gradeRangeText({ best: "B", worst: "B" })).toBe("B")
-  })
-  it("shows worst to best otherwise", () => {
-    expect(gradeRangeText({ best: "A", worst: "B" })).toBe("B to A")
-  })
-})
-
-describe("gradesBetween", () => {
-  it("lists the grades from best down to worst", () => {
-    expect(gradesBetween({ best: "A", worst: "C" })).toEqual(["A", "B", "C"])
-    expect(gradesBetween({ best: "F", worst: "F" })).toEqual(["F"])
+    expect(predictedGrade(100, PREDICTED)).toBe("A+")
+    expect(predictedGrade(37, PREDICTED)).toBe("F")
   })
 })
 
 describe("gradePhrase", () => {
-  const prediction = {
-    confidence: "medium" as const,
-    cutoffs: [
-      { grade: "A+", low: 87, high: 90 },
-      { grade: "A", low: 75, high: 82 },
-      { grade: "B", low: 64, high: 69 },
-      { grade: "C", low: 51, high: 57 },
-      { grade: "D", low: 43, high: 46 },
-      { grade: "E", low: 35, high: 35 },
-    ] as CutoffRange[],
-  }
+  const prediction = { confidence: "medium" as const, cutoffs: PREDICTED }
 
   it("gives a lab's exact grade from the fixed cutoffs", () => {
     expect(gradePhrase(83, true, null)).toBe("grade A")
     expect(gradePhrase(39, true, null)).toBe("grade F")
   })
 
-  it("gives a theory subject's likely grade (or range)", () => {
+  it("gives a theory subject's likely grade", () => {
     expect(gradePhrase(71, false, prediction)).toBe("likely B")
-    expect(gradePhrase(78, false, prediction)).toBe("likely B to A")
+    expect(gradePhrase(78, false, prediction)).toBe("likely A")
   })
 
   it("has nothing to say for theory without a prediction", () => {

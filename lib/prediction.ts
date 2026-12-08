@@ -7,11 +7,10 @@
 // deviation of totals out of 100. So a cutoff moves with the class average
 // and spread, but never goes outside its [lo, hi] limits. Below E is F.
 //
-// We only have the marks students chose to submit, not the whole class, so a
-// single answer would look more certain than it is. Instead we "bootstrap":
-// make 1000 pretend classes by picking from the submitted totals at random
-// (with repeats), work out the cutoffs for each, and report the range the
-// middle 80% of them fall in (10th to 90th percentile).
+// We only have the marks students chose to submit, not the whole class, so
+// we use their average and spread as the class's. That gives one cutoff per
+// grade; the confidence label (from how many submitted) says how much to
+// trust it.
 //
 // Plain functions, no database code. Only aggregates leave the server.
 
@@ -31,9 +30,6 @@ export type CutoffGrade = (typeof GRADE_RULES)[number]["grade"] // A+ … E
 
 // The lowest total that gets each grade, e.g. { grade: "A+", cutoff: 83 }.
 export type Cutoff = { grade: CutoffGrade; cutoff: number }
-
-// The likely range of one grade's cutoff, e.g. { grade: "A+", low: 80, high: 86 }.
-export type CutoffRange = { grade: CutoffGrade; low: number; high: number }
 
 export type Confidence = "low" | "medium" | "high"
 
@@ -60,7 +56,7 @@ export function labGrade(total: number): Grade {
 // What GET /api/stats sends back (only from MIN_SUBMISSIONS submissions on).
 // Not sent for lab subjects: their cutoffs are fixed (LAB_CUTOFFS).
 export type Prediction = {
-  cutoffs: CutoffRange[] // from A+ down to E
+  cutoffs: Cutoff[] // from A+ down to E
   confidence: Confidence
 }
 
@@ -89,58 +85,11 @@ export function meanAndSd(totals: number[]): { mean: number; sd: number } {
   return { mean, sd: Math.sqrt(variance) }
 }
 
-// A random number generator that always produces the same sequence for the
-// same `seed` ("mulberry32"). Math.random can't be seeded, and we want
-// repeatable results: in tests, and so the page doesn't change on every
-// reload when nobody new has submitted.
-// Returns a function that gives a new number from 0 (inclusive) to 1
-// (exclusive) each time it's called.
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-// The value `p`% of the way through a sorted list, picking the nearest real
-// entry (so cutoffs stay whole numbers). e.g. p = 10 in 1000 values → #100.
-function pickPercentile(sorted: number[], p: number): number {
-  return sorted[Math.round((p / 100) * (sorted.length - 1))]
-}
-
-// The likely range of each grade's cutoff (see the top of this file).
-// `totals` must have at least one value.
-export function bootstrapCutoffs(
-  totals: number[],
-  { resamples = 1000, seed = 1 }: { resamples?: number; seed?: number } = {}
-): CutoffRange[] {
-  const random = seededRandom(seed)
-  // One list per grade, collecting that grade's cutoff from every resample.
-  const results: number[][] = GRADE_RULES.map(() => [])
-
-  for (let r = 0; r < resamples; r++) {
-    // A pretend class: as many totals as we have, each picked at random
-    // from the real ones (the same total can be picked more than once).
-    const sample: number[] = []
-    for (let i = 0; i < totals.length; i++) {
-      sample.push(totals[Math.floor(random() * totals.length)])
-    }
-    const { mean, sd } = meanAndSd(sample)
-    cutoffs(mean, sd).forEach((c, g) => results[g].push(c.cutoff))
-  }
-
-  return GRADE_RULES.map((rule, g) => {
-    const sorted = results[g].sort((a, b) => a - b)
-    return {
-      grade: rule.grade,
-      low: pickPercentile(sorted, 10),
-      high: pickPercentile(sorted, 90),
-    }
-  })
+// The predicted cutoffs from the submitted totals (at least one): the rule
+// above with the submitted students' mean and sd standing in for the class's.
+export function predictCutoffs(totals: number[]): Cutoff[] {
+  const { mean, sd } = meanAndSd(totals)
+  return cutoffs(mean, sd)
 }
 
 // How much to trust the prediction, from how many students submitted.
@@ -161,48 +110,17 @@ function gradeFor(total: number, cutoffList: number[]): Grade {
   return index === -1 ? "F" : GRADE_RULES[index].grade
 }
 
-// The grades a total could end up with, given the likely cutoff ranges:
-//   best:  if every cutoff lands at the low end of its range
-//   worst: if every cutoff lands at the high end
-// e.g. 74 with A 70–76 → best "A", worst "B" (or "B"…"A" on the page).
-export function predictedGradeRange(
-  total: number,
-  ranges: CutoffRange[]
-): { best: Grade; worst: Grade } {
-  return {
-    best: gradeFor(
-      total,
-      ranges.map((r) => r.low)
-    ),
-    worst: gradeFor(
-      total,
-      ranges.map((r) => r.high)
-    ),
-  }
-}
-
-// Every grade, best first (F included), for walking down a cutoff table.
-export const ALL_GRADES: Grade[] = ["A+", "A", "B", "C", "D", "E", "F"]
-
-// A grade range as text: "B" when both ends agree, else "B to A"
-// (worst first, the way students say it).
-export function gradeRangeText(range: { best: Grade; worst: Grade }): string {
-  return range.best === range.worst
-    ? range.best
-    : `${range.worst} to ${range.best}`
-}
-
-// The grades from `best` down to `worst`, e.g. A, B for { best: A, worst: B }:
-// the rows to highlight as "you" in a cutoff table.
-export function gradesBetween(range: { best: Grade; worst: Grade }): Grade[] {
-  const from = ALL_GRADES.indexOf(range.best)
-  const to = ALL_GRADES.indexOf(range.worst)
-  return ALL_GRADES.slice(from, to + 1)
+// The grade a total gets with the predicted cutoffs, e.g. 74 with A 72 → "A".
+export function predictedGrade(total: number, cutoffList: Cutoff[]): Grade {
+  return gradeFor(
+    total,
+    cutoffList.map((c) => c.cutoff)
+  )
 }
 
 // What a just-saved total means, for the form's success message:
 //   lab:    "grade A"   (fixed cutoffs, so it's exact)
-//   theory: "likely A" or "likely B to A" (from the predicted ranges)
+//   theory: "likely A"  (from the predicted cutoffs)
 // null when there's nothing to say yet (theory without a prediction).
 export function gradePhrase(
   total: number,
@@ -211,5 +129,5 @@ export function gradePhrase(
 ): string | null {
   if (isLab) return `grade ${labGrade(total)}`
   if (prediction === null) return null
-  return `likely ${gradeRangeText(predictedGradeRange(total, prediction.cutoffs))}`
+  return `likely ${predictedGrade(total, prediction.cutoffs)}`
 }
