@@ -1,6 +1,8 @@
-// The predicted cutoffs: the likely range of each grade's cutoff and how
-// confident that is. Once this browser has submitted, the student's likely
-// grade comes first, big (<YourResult>), and their row is marked in the table.
+// The predicted cutoffs as a grade sheet (A+ 88 and above, A 80–87, ...),
+// how confident that is, and the working behind them. A cutoff held at its
+// cap or floor says "(max)" or "(min)". Once this browser has submitted, the
+// student's likely grade comes first, big (<YourResult>), and their row is
+// marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
 import { ChevronDown } from "lucide-react"
@@ -10,28 +12,27 @@ import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
   MEDIUM_CONFIDENCE_FROM,
-  gradeRangeText,
-  gradesBetween,
-  predictedGradeRange,
-  type Grade,
+  cappedCount,
+  gradeBands,
+  predictedGrade,
+  workingText,
+  type Clamp,
+  type GradeBand,
   type Confidence,
-  type CutoffRange,
+  type Grade,
   type Prediction,
 } from "@/lib/prediction"
 
 const RULE_SOURCE_URL = "https://www.desmos.com/calculator/lpjvq1sdv4"
 
+// From this many grades at their cap, one note explains why (rather than
+// leaving students to wonder why everything says "max").
+const MOSTLY_CAPPED_FROM = 3
+
 const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
   medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} submissions`,
   high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ submissions`,
-}
-
-// e.g. "78–83", or "80" when both ends are the same.
-function rangeText(range: CutoffRange): string {
-  return range.low === range.high
-    ? String(range.low)
-    : `${range.low}–${range.high}`
 }
 
 type PredictedCutoffsProps = {
@@ -51,19 +52,15 @@ export function PredictedCutoffs({
   showTitle = true,
   subjectName,
 }: PredictedCutoffsProps) {
-  const yourGrades =
-    yourTotal === null
-      ? null
-      : predictedGradeRange(yourTotal, prediction.cutoffs)
-  // The table rows to mark as "you" (one, or two on a boundary).
-  const yourRows: Grade[] = yourGrades ? gradesBetween(yourGrades) : []
+  const yourGrade: Grade | null =
+    yourTotal === null ? null : predictedGrade(yourTotal, prediction.cutoffs)
 
   return (
     <div className="flex flex-col gap-3">
       {/* Your likely grade first: it's what you came for. */}
-      {yourTotal !== null && yourGrades !== null && (
+      {yourTotal !== null && yourGrade !== null && (
         <YourResult
-          grade={gradeRangeText(yourGrades)}
+          grade={yourGrade}
           exact={false}
           total={yourTotal}
           percentile={yourPercentile}
@@ -74,35 +71,31 @@ export function PredictedCutoffs({
         {showTitle && (
           <h3 className="text-sm font-medium">Predicted cutoffs</h3>
         )}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-pretty text-muted-foreground">
           {CONFIDENCE_TEXT[prediction.confidence]}
         </p>
       </div>
 
-      <GradeChips
-        label="Likely cutoff for each grade (total out of 100)"
-        chips={[
-          ...prediction.cutoffs.map((range) => ({
-            grade: range.grade,
-            cutoff: rangeText(range),
-          })),
-          // F is anything under E's cutoff: say the number, not "below E".
-          {
-            grade: "F" as const,
-            cutoff: `below ${prediction.cutoffs.at(-1)?.low ?? 35}`,
-          },
-        ]}
-        yours={yourRows}
-      />
+      {cappedCount(prediction.cutoffs) >= MOSTLY_CAPPED_FROM && (
+        <p className="border-2 border-dashed border-primary px-3 py-2 text-sm text-pretty">
+          Most cutoffs here are at their maximum. That usually means scores here
+          run high, or mostly high scorers have submitted so far. Real cutoffs
+          may be lower.
+        </p>
+      )}
+
+      <GradeBands bands={gradeBands(prediction.cutoffs)} yours={yourGrade} />
+
+      {/* The bias note sits right under the table, readable, not small print. */}
+      <p className="bg-secondary px-3 py-2 text-sm text-pretty">
+        <span className="font-bold">Unofficial estimate</span> from
+        self-reported marks. People who did well submit more often, so these
+        cutoffs may be higher than the real ones.
+      </p>
 
       {subjectName && (
         <ShareButton subjectName={subjectName} variant="default" />
       )}
-
-      <p className="text-sm text-pretty text-muted-foreground">
-        Unofficial estimate based on self-reported marks; people who did well
-        submit more often, so cutoffs may be overestimated.
-      </p>
       <p className="text-sm text-muted-foreground">
         Grading rule from a{" "}
         <a
@@ -127,15 +120,23 @@ export function PredictedCutoffs({
         <div className="flex max-w-[65ch] flex-col gap-2 text-pretty">
           <p>
             Each grade&apos;s cutoff follows the class average and spread:
-            cutoff = average + k × standard deviation, kept between a minimum
-            and a maximum for that grade, then rounded up. For example, A+ uses
-            k = 2, between 75 and 90.
+            cutoff = average + k × spread, kept between a minimum and a maximum
+            for that grade, then rounded up. For example, A+ uses k = 2, between
+            75 and 90.
           </p>
           <p>
-            Only some students submit, so we try 1000 &quot;what if&quot;
-            classes made by picking from the submitted totals at random, and
-            show the range where the middle 80% of their cutoffs fall. More
-            submissions make the ranges narrower.
+            Before that, any total far outside the middle half of the submitted
+            totals is pulled in to a fence (not removed), so a few mistyped or
+            extreme entries can&apos;t drag the cutoffs. The average and spread
+            (standard deviation) are then worked out from every total.
+          </p>
+          <p className="font-medium text-foreground tabular-nums">
+            {workingText(prediction)}
+          </p>
+          <p>
+            The formula&apos;s multipliers come from MIT&apos;s former ADA at
+            orientation. The upper limits (A+ 90 … E 50) come from students, not
+            an official document.
           </p>
         </div>
       </details>
@@ -143,33 +144,79 @@ export function PredictedCutoffs({
   )
 }
 
-// The cutoffs as a row of printed chips, e.g. [A+ 87–90] [A 75–82] ...
-// The student's own grade is filled in, like their bubble. Also used by the
+// The cutoffs as a grade sheet: one row per grade with the totals it
+// covers, e.g. A+ | 88 and above, A | 80–87, ... F | below 48. A cutoff held
+// at its cap reads "90 (max)", at its floor "35 (min)", in a muted style.
+// The student's own row is filled in, like their bubble. Also used by the
 // lab cutoffs (components/lab-cutoffs.tsx).
-export function GradeChips({
-  label,
-  chips,
+export function GradeBands({
+  bands,
   yours,
 }: {
-  label: string // what the numbers are, for screen readers
-  chips: { grade: Grade; cutoff: string }[]
-  yours: Grade[] // the grades to fill in (none before submitting)
+  bands: GradeBand[] // from gradeBands()
+  yours: Grade | null // the row to fill in (none before submitting)
 }) {
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-1.5">
-      {chips.map(({ grade, cutoff }) => {
-        const mine = yours.includes(grade)
-        return (
-          <li
-            key={grade}
-            className={`flex items-baseline gap-1.5 border-2 border-primary px-2.5 py-1.5 ${mine ? "bg-primary text-primary-foreground" : ""}`}
-          >
-            <span className="font-extrabold">{grade}</span>
-            <span className="text-sm font-medium">{cutoff}</span>
-            {mine && <span className="sr-only">(your grade)</span>}
-          </li>
-        )
-      })}
-    </ul>
+    <table className="w-full max-w-xs border-2 border-primary text-left">
+      <caption className="sr-only">Total out of 100 for each grade</caption>
+      <thead>
+        <tr className="border-b-2 border-primary">
+          <th scope="col" className="print-label w-16 px-3 py-1.5">
+            Grade
+          </th>
+          <th scope="col" className="print-label px-3 py-1.5">
+            Total, out of 100
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {bands.map(({ grade, from, to, clamp }) => {
+          const mine = grade === yours
+          return (
+            <tr
+              key={grade}
+              className={`border-b border-border last:border-b-0 ${mine ? "bg-primary text-primary-foreground" : ""}`}
+            >
+              <th scope="row" className="px-3 py-1.5 font-extrabold">
+                {grade}
+                {mine && <span className="sr-only"> (your grade)</span>}
+              </th>
+              <td className="px-3 py-1.5 font-medium tabular-nums">
+                {from === null && to === null && "none"}
+                {from === null && to !== null && `below ${to + 1}`}
+                {from !== null && (
+                  <>
+                    <CutoffNumber value={from} clamp={clamp} mine={mine} />
+                    {to === null ? " and above" : to > from ? `–${to}` : ""}
+                  </>
+                )}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+// A cutoff number, with "(max)" / "(min)" when it was held at a limit.
+function CutoffNumber({
+  value,
+  clamp,
+  mine,
+}: {
+  value: number
+  clamp: Clamp
+  mine: boolean // on the filled-in row: keep the row's text colour
+}) {
+  if (clamp === null) return <>{value}</>
+  const muted = mine ? "opacity-80" : "text-muted-foreground"
+  return (
+    <span className={muted}>
+      {value}{" "}
+      <span className="text-xs font-semibold">
+        ({clamp === "cap" ? "max" : "min"})
+      </span>
+    </span>
   )
 }
