@@ -8,11 +8,11 @@ import {
   LAB_CUTOFFS,
   labGrade,
   meanAndSd,
-  cutoffShift,
   gradeBands,
   predictCutoffs,
   predictedGrade,
-  seededRandom,
+  robustSpread,
+  workingText,
   type Cutoff,
 } from "@/lib/prediction"
 
@@ -91,14 +91,37 @@ describe("meanAndSd", () => {
 // A made-up class of 40 totals, spread from about 30 to about 95.
 const CLASS = Array.from({ length: 40 }, (_, i) => 30 + ((i * 37) % 66))
 
+// A middling class of 40 whose cutoffs don't hit the limits: totals 50–74.
+const MID = Array.from({ length: 40 }, (_, i) => 50 + ((i * 7) % 25))
+
+describe("robustSpread", () => {
+  it("is the interquartile range ÷ 1.349", () => {
+    // Quartiles of 10, 20, ..., 90 are 30 and 70 → 40 / 1.349.
+    const totals = [10, 20, 30, 40, 50, 60, 70, 80, 90]
+    expect(robustSpread(totals)).toBeCloseTo(40 / 1.349, 6)
+  })
+
+  it("draws a line between entries when a quartile falls between them", () => {
+    // 4 totals: the 25th percentile is 1/4 of the way from 20 to 30 → 22.5,
+    // the 75th is 3/4 of the way from 30 to 40 → 37.5.
+    expect(robustSpread([40, 10, 30, 20])).toBeCloseTo(15 / 1.349, 6)
+  })
+
+  it("is 0 when everyone has the same total", () => {
+    expect(robustSpread(Array(20).fill(60))).toBe(0)
+  })
+})
+
 describe("predictCutoffs", () => {
-  it("applies the rule to the submitted totals' mean and sd", () => {
-    const { mean, sd } = meanAndSd(CLASS)
-    expect(predictCutoffs(CLASS)).toEqual(cutoffs(mean, sd))
+  it("applies the rule to the average and robust spread, each to 1 decimal", () => {
+    const result = predictCutoffs(MID)
+    expect(result.mean).toBe(Math.round(meanAndSd(MID).mean * 10) / 10)
+    expect(result.spread).toBe(Math.round(robustSpread(MID) * 10) / 10)
+    expect(result.cutoffs).toEqual(cutoffs(result.mean, result.spread))
   })
 
   it("gives one cutoff for every grade from A+ to E, in order", () => {
-    expect(predictCutoffs(CLASS).map((c) => c.grade)).toEqual([
+    expect(predictCutoffs(CLASS).cutoffs.map((c) => c.grade)).toEqual([
       "A+",
       "A",
       "B",
@@ -109,10 +132,87 @@ describe("predictCutoffs", () => {
   })
 
   it("keeps cutoffs in grade order (A+ ≥ A ≥ … ≥ E)", () => {
-    const list = predictCutoffs(CLASS)
+    const list = predictCutoffs(CLASS).cutoffs
     for (let g = 1; g < list.length; g++) {
       expect(list[g - 1].cutoff).toBeGreaterThanOrEqual(list[g].cutoff)
     }
+  })
+
+  it("barely moves A+ when two junk low totals are added", () => {
+    const before = predictCutoffs(MID).cutoffs[0].cutoff
+    const after = predictCutoffs([...MID, 0, 0]).cutoffs[0].cutoff
+    // The spread hardly changes; the small move left comes from the
+    // average, which two zeros still pull down a little.
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(3)
+
+    // With the plain standard deviation the same two zeros would push A+
+    // up by over 10 marks: what the robust spread is there to stop.
+    const sdBefore = cutoffs(meanAndSd(MID).mean, meanAndSd(MID).sd)[0].cutoff
+    const junk = meanAndSd([...MID, 0, 0])
+    const sdAfter = cutoffs(junk.mean, junk.sd)[0].cutoff
+    expect(sdAfter - sdBefore).toBeGreaterThan(10)
+  })
+})
+
+describe("limits", () => {
+  it("labels a cutoff held at the highest the rule allows", () => {
+    // 78 + 2 × 8 = 94, above A+'s 90.
+    const list = cutoffs(78, 8)
+    expect(list[0]).toEqual({ grade: "A+", cutoff: 90, limit: "highest" })
+  })
+
+  it("labels a cutoff held at the lowest the rule allows", () => {
+    // 40 + -2.5 × 10 = 15, below E's 35.
+    expect(cutoffs(40, 10).at(-1)).toEqual({
+      grade: "E",
+      cutoff: 35,
+      limit: "lowest",
+    })
+  })
+
+  it("leaves cutoffs inside the limits unlabelled", () => {
+    expect(cutoffs(57, 13)[0]).toEqual({ grade: "A+", cutoff: 83 })
+  })
+
+  it("carries the label into the grade sheet", () => {
+    const bands = gradeBands(cutoffs(78, 8))
+    expect(bands[0]).toEqual({
+      grade: "A+",
+      band: "90 and above",
+      limit: "highest",
+    })
+    expect(bands.at(-1)).toEqual({ grade: "F", band: "below 50" })
+  })
+})
+
+describe("workingText", () => {
+  it("shows the A+ sum with this subject's numbers", () => {
+    expect(
+      workingText({ mean: 55.2, spread: 13.1, cutoffs: cutoffs(55.2, 13.1) })
+    ).toBe("Average 55.2, spread 13.1 → A+ = 55.2 + 2 × 13.1 = 81.4 → 82")
+  })
+
+  it("says when A+ is held at its highest", () => {
+    expect(
+      workingText({ mean: 66.9, spread: 12.8, cutoffs: cutoffs(66.9, 12.8) })
+    ).toBe(
+      "Average 66.9, spread 12.8 → A+ = 66.9 + 2 × 12.8 = 92.5, above the highest the rule allows → 90"
+    )
+  })
+
+  it("says when A+ is held at its lowest", () => {
+    expect(
+      workingText({ mean: 60.0, spread: 5.0, cutoffs: cutoffs(60, 5) })
+    ).toBe(
+      "Average 60.0, spread 5.0 → A+ = 60.0 + 2 × 5.0 = 70.0, below the lowest the rule allows → 75"
+    )
+  })
+
+  it("matches the cutoff predictCutoffs gives", () => {
+    const result = predictCutoffs(MID)
+    expect(workingText(result).endsWith(`→ ${result.cutoffs[0].cutoff}`)).toBe(
+      true
+    )
   })
 })
 
@@ -124,51 +224,6 @@ const PREDICTED: Cutoff[] = [
   { grade: "D", cutoff: 46 },
   { grade: "E", cutoff: 38 },
 ]
-
-describe("seededRandom", () => {
-  it("gives the same numbers for the same seed", () => {
-    const a = seededRandom(42)
-    const b = seededRandom(42)
-    const first = [a(), a(), a()]
-    expect([b(), b(), b()]).toEqual(first)
-  })
-
-  it("gives different numbers for different seeds", () => {
-    expect(seededRandom(1)()).not.toBe(seededRandom(2)())
-  })
-
-  it("stays between 0 (inclusive) and 1 (exclusive)", () => {
-    const random = seededRandom(7)
-    for (let i = 0; i < 1000; i++) {
-      const x = random()
-      expect(x).toBeGreaterThanOrEqual(0)
-      expect(x).toBeLessThan(1)
-    }
-  })
-})
-
-describe("cutoffShift", () => {
-  it("gives exactly the same shift for the same seed", () => {
-    expect(cutoffShift(CLASS, { seed: 123 })).toBe(
-      cutoffShift(CLASS, { seed: 123 })
-    )
-  })
-
-  it("is a few marks for a spread-out class of 40", () => {
-    const shift = cutoffShift(CLASS)
-    expect(shift).toBeGreaterThan(0)
-    expect(shift).toBeLessThan(10)
-  })
-
-  it("is 0 when every total is the same", () => {
-    expect(cutoffShift(Array(20).fill(60))).toBe(0)
-  })
-
-  it("shrinks with more submissions like these", () => {
-    const bigger = [...CLASS, ...CLASS, ...CLASS, ...CLASS]
-    expect(cutoffShift(bigger)).toBeLessThanOrEqual(cutoffShift(CLASS))
-  })
-})
 
 describe("gradeBands", () => {
   it("shows each grade's totals like a grade sheet, with no gaps", () => {
@@ -268,7 +323,8 @@ describe("gradePhrase", () => {
   const prediction = {
     confidence: "medium" as const,
     cutoffs: PREDICTED,
-    shift: 2,
+    mean: 60,
+    spread: 10,
   }
 
   it("gives a lab's exact grade from the fixed cutoffs", () => {

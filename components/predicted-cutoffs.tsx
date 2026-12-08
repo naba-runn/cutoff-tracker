@@ -1,5 +1,5 @@
 // The predicted cutoffs as a grade sheet (A+ 88 and above, A 80–87, ...),
-// how far they could move, and how confident that is. Once this browser has submitted, the student's likely
+// how confident that is, and the working behind them. Once this browser has submitted, the student's likely
 // grade comes first, big (<YourResult>), and their row is marked in the table.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
@@ -12,6 +12,8 @@ import {
   MEDIUM_CONFIDENCE_FROM,
   gradeBands,
   predictedGrade,
+  workingText,
+  type GradeBand,
   type Confidence,
   type Grade,
   type Prediction,
@@ -23,12 +25,6 @@ const CONFIDENCE_TEXT: Record<Confidence, string> = {
   low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
   medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} submissions`,
   high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ submissions`,
-}
-
-// e.g. "Cutoffs could shift up to 3 marks either way."
-function shiftText(shift: number): string {
-  if (shift === 0) return "Cutoffs are unlikely to move."
-  return `Cutoffs could shift up to ${shift} ${shift === 1 ? "mark" : "marks"} either way.`
 }
 
 type PredictedCutoffsProps = {
@@ -68,8 +64,7 @@ export function PredictedCutoffs({
           <h3 className="text-sm font-medium">Predicted cutoffs</h3>
         )}
         <p className="text-sm text-pretty text-muted-foreground">
-          {CONFIDENCE_TEXT[prediction.confidence]}.{" "}
-          {shiftText(prediction.shift)}
+          {CONFIDENCE_TEXT[prediction.confidence]}
         </p>
       </div>
 
@@ -107,16 +102,18 @@ export function PredictedCutoffs({
         <div className="flex max-w-[65ch] flex-col gap-2 text-pretty">
           <p>
             Each grade&apos;s cutoff follows the class average and spread:
-            cutoff = average + k × standard deviation, kept between a minimum
-            and a maximum for that grade, then rounded up. For example, A+ uses
-            k = 2, between 75 and 90.
+            cutoff = average + k × spread, kept between a minimum and a maximum
+            for that grade, then rounded up. For example, A+ uses k = 2, between
+            75 and 90.
           </p>
           <p>
-            We only know the totals students submitted, so we use their average
-            and spread in place of the whole class&apos;s. To see how far that
-            could be off, we try 1000 &quot;what if&quot; classes picked at
-            random from the submitted totals: the shift is how far most of their
-            cutoffs land from ours. More submissions make it smaller.
+            &quot;Spread&quot; is the gap between the middle half of the
+            submitted totals divided by 1.349. For normally spread marks
+            that&apos;s the same as the standard deviation, but a few mistyped
+            or extreme entries can&apos;t inflate it.
+          </p>
+          <p className="font-medium text-foreground tabular-nums">
+            {workingText(prediction)}
           </p>
         </div>
       </details>
@@ -132,7 +129,7 @@ export function GradeBands({
   bands,
   yours,
 }: {
-  bands: { grade: Grade; band: string }[] // from gradeBands()
+  bands: GradeBand[] // from gradeBands()
   yours: Grade | null // the row to fill in (none before submitting)
 }) {
   return (
@@ -149,7 +146,7 @@ export function GradeBands({
         </tr>
       </thead>
       <tbody>
-        {bands.map(({ grade, band }) => {
+        {bands.map(({ grade, band, limit }) => {
           const mine = grade === yours
           return (
             <tr
@@ -160,7 +157,16 @@ export function GradeBands({
                 {grade}
                 {mine && <span className="sr-only"> (your grade)</span>}
               </th>
-              <td className="px-3 py-1.5 font-medium tabular-nums">{band}</td>
+              <td className="px-3 py-1.5 font-medium tabular-nums">
+                {band}
+                {limit && (
+                  <span
+                    className={`block text-xs font-normal ${mine ? "" : "text-muted-foreground"}`}
+                  >
+                    {limit} the rule allows
+                  </span>
+                )}
+              </td>
             </tr>
           )
         })}

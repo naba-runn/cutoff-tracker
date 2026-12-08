@@ -39,10 +39,11 @@ export function getSubjectStats(
         await getTotals(session, sem, branches, subject),
         isLab
       ),
-    // The cache key: one entry per subject (or pool) per session. "v2" is
-    // the shape of the result (one cutoff per grade, not a range): bumping
+    // The cache key: one entry per subject (or pool) per session. "v3" is
+    // the shape of the result (one cutoff per grade with its average and
+    // spread): bumping
     // it stops copies cached by an older version from being served.
-    ["subject-stats", "v2", session, String(sem), pool, subject, String(isLab)],
+    ["subject-stats", "v3", session, String(sem), pool, subject, String(isLab)],
     {
       revalidate: STATS_CACHE_SECONDS,
       tags: [statsTag(session, sem, pool, subject)],

@@ -2,17 +2,21 @@
 //
 // The rule (from a Desmos graph by u/Super382946,
 // https://www.desmos.com/calculator/lpjvq1sdv4): for each grade,
-//   cutoff = ceil(min(hi, max(lo, mean + k × sd)))
-// where mean and sd are the class's average and (population) standard
-// deviation of totals out of 100. So a cutoff moves with the class average
-// and spread, but never goes outside its [lo, hi] limits. Below E is F.
+//   cutoff = ceil(min(hi, max(lo, average + k × spread)))
+// on totals out of 100. So a cutoff moves with the class average and spread,
+// but never goes outside its [lo, hi] limits. Below E is F.
 //
 // We only have the marks students chose to submit, not the whole class, so
-// we use their average and spread as the class's. That gives one cutoff per
-// grade. To say how far those cutoffs could move, we "bootstrap": make 1000
-// pretend classes by picking from the submitted totals at random (with
-// repeats), work out each one's cutoffs, and see how far the middle 80% of
-// them land from ours (cutoffShift).
+// we use their average and spread as the class's.
+//
+// "Spread" here is NOT the plain standard deviation. Our samples are small
+// and self-reported, so a couple of junk or extreme entries (a 0 typed by
+// mistake, a troll's 100) can blow the standard deviation up, and A+ uses
+// average + 2 × spread, which doubles the damage. Instead we use the
+// interquartile range (the gap between the 25th and 75th percentile totals)
+// divided by 1.349. For normally spread marks that gives the same number as
+// the standard deviation, but entries at the extremes barely move it.
+// See robustSpread.
 //
 // Plain functions, no database code. Only aggregates leave the server.
 
@@ -31,7 +35,13 @@ export const GRADE_RULES = [
 export type CutoffGrade = (typeof GRADE_RULES)[number]["grade"] // A+ … E
 
 // The lowest total that gets each grade, e.g. { grade: "A+", cutoff: 83 }.
-export type Cutoff = { grade: CutoffGrade; cutoff: number }
+// `limit` is set when the formula went past the grade's [lo, hi] limits and
+// the cutoff was held at one: "highest" (held at hi) or "lowest" (at lo).
+export type Cutoff = {
+  grade: CutoffGrade
+  cutoff: number
+  limit?: "highest" | "lowest"
+}
 
 export type Confidence = "low" | "medium" | "high"
 
@@ -59,7 +69,8 @@ export function labGrade(total: number): Grade {
 // Not sent for lab subjects: their cutoffs are fixed (LAB_CUTOFFS).
 export type Prediction = {
   cutoffs: Cutoff[] // from A+ down to E
-  shift: number // how many marks the cutoffs could move either way
+  mean: number // the average used, to 1 decimal place
+  spread: number // the spread used (robustSpread), to 1 decimal place
   confidence: Confidence
 }
 
@@ -71,13 +82,16 @@ function ceilClean(x: number): number {
   return Math.ceil(Math.round(x * 1e6) / 1e6)
 }
 
-// The cutoff for each grade from the class mean and standard deviation.
+// The cutoff for each grade from the class average and spread.
 // e.g. cutoffs(57, 13) → A+ 83, A 72, B 60, C 51, D 43, E 35
-export function cutoffs(mean: number, sd: number): Cutoff[] {
-  return GRADE_RULES.map((rule) => ({
-    grade: rule.grade,
-    cutoff: ceilClean(Math.min(rule.hi, Math.max(rule.lo, mean + rule.k * sd))),
-  }))
+export function cutoffs(mean: number, spread: number): Cutoff[] {
+  return GRADE_RULES.map((rule) => {
+    const raw = mean + rule.k * spread
+    const cutoff = ceilClean(Math.min(rule.hi, Math.max(rule.lo, raw)))
+    if (raw >= rule.hi) return { grade: rule.grade, cutoff, limit: "highest" }
+    if (raw <= rule.lo) return { grade: rule.grade, cutoff, limit: "lowest" }
+    return { grade: rule.grade, cutoff }
+  })
 }
 
 // The mean and population standard deviation of some totals (at least one).
@@ -88,71 +102,62 @@ export function meanAndSd(totals: number[]): { mean: number; sd: number } {
   return { mean, sd: Math.sqrt(variance) }
 }
 
-// The predicted cutoffs from the submitted totals (at least one): the rule
-// above with the submitted students' mean and sd standing in for the class's.
-export function predictCutoffs(totals: number[]): Cutoff[] {
-  const { mean, sd } = meanAndSd(totals)
-  return cutoffs(mean, sd)
+// The value `p` (0 to 1) of the way through a sorted list, drawing a
+// straight line between neighbouring entries when it falls between them
+// (the same method as Excel's QUARTILE.INC and Postgres's percentile_cont).
+// e.g. p = 0.25 in [10, 20, 30, 40, 50] → 20.
+function quantile(sorted: number[], p: number): number {
+  const position = p * (sorted.length - 1)
+  const below = Math.floor(position)
+  const above = Math.ceil(position)
+  return sorted[below] + (sorted[above] - sorted[below]) * (position - below)
 }
 
-// A random number generator that always produces the same sequence for the
-// same `seed` ("mulberry32"). Math.random can't be seeded, and we want
-// repeatable results: in tests, and so the page doesn't change on every
-// reload when nobody new has submitted.
-// Returns a function that gives a new number from 0 (inclusive) to 1
-// (exclusive) each time it's called.
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
+// The spread of some totals (at least one), used in place of the standard
+// deviation: the interquartile range ÷ 1.349 (see the top of this file).
+export function robustSpread(totals: number[]): number {
+  const sorted = [...totals].sort((a, b) => a - b)
+  return (quantile(sorted, 0.75) - quantile(sorted, 0.25)) / 1.349
 }
 
-// The value `p`% of the way through a sorted list, picking the nearest real
-// entry (so cutoffs stay whole numbers). e.g. p = 10 in 1000 values → #100.
-function pickPercentile(sorted: number[], p: number): number {
-  return sorted[Math.round((p / 100) * (sorted.length - 1))]
+// Rounds to 1 decimal place, e.g. 55.24 → 55.2.
+function round1(x: number): number {
+  return Math.round(x * 10) / 10
 }
 
-// How many marks the predicted cutoffs could move either way: the furthest
-// any grade's middle-80% bootstrap cutoff lands from predictCutoffs(totals)
-// (see the top of this file). 0 when they can't move, e.g. every cutoff is
-// stuck at its maximum. `totals` must have at least one value.
-export function cutoffShift(
-  totals: number[],
-  { resamples = 1000, seed = 1 }: { resamples?: number; seed?: number } = {}
-): number {
-  const random = seededRandom(seed)
-  // One list per grade, collecting that grade's cutoff from every resample.
-  const results: number[][] = GRADE_RULES.map(() => [])
+// The predicted cutoffs from the submitted totals (at least one). The
+// average and spread are rounded to 1 decimal place BEFORE the rule is
+// applied, so the working shown on the page ("55.2 + 2 × 13.1 = 81.4")
+// adds up exactly to the cutoff we show.
+export function predictCutoffs(totals: number[]): {
+  mean: number
+  spread: number
+  cutoffs: Cutoff[]
+} {
+  const mean = round1(meanAndSd(totals).mean)
+  const spread = round1(robustSpread(totals))
+  return { mean, spread, cutoffs: cutoffs(mean, spread) }
+}
 
-  for (let r = 0; r < resamples; r++) {
-    // A pretend class: as many totals as we have, each picked at random
-    // from the real ones (the same total can be picked more than once).
-    const sample: number[] = []
-    for (let i = 0; i < totals.length; i++) {
-      sample.push(totals[Math.floor(random() * totals.length)])
-    }
-    const { mean, sd } = meanAndSd(sample)
-    cutoffs(mean, sd).forEach((c, g) => results[g].push(c.cutoff))
-  }
-
-  const predicted = predictCutoffs(totals)
-  let shift = 0
-  results.forEach((list, g) => {
-    const sorted = list.sort((a, b) => a - b)
-    const cutoff = predicted[g].cutoff
-    shift = Math.max(
-      shift,
-      cutoff - pickPercentile(sorted, 10),
-      pickPercentile(sorted, 90) - cutoff
-    )
-  })
-  return shift
+// The A+ working with this subject's numbers, for "How this works", e.g.
+//   "Average 55.2, spread 13.1 → A+ = 55.2 + 2 × 13.1 = 81.4 → 82"
+// and when the limit kicks in:
+//   "... = 92.5, above the highest the rule allows → 90"
+export function workingText(prediction: {
+  mean: number
+  spread: number
+  cutoffs: Cutoff[]
+}): string {
+  const { mean, spread, cutoffs: list } = prediction
+  const rule = GRADE_RULES[0] // A+
+  const top = list[0]
+  const raw = round1(mean + rule.k * spread) // exact: both are 1-decimal
+  const start = `Average ${mean.toFixed(1)}, spread ${spread.toFixed(1)} → A+ = ${mean.toFixed(1)} + ${rule.k} × ${spread.toFixed(1)} = ${raw.toFixed(1)}`
+  if (top.limit === "highest")
+    return `${start}, above the highest the rule allows → ${top.cutoff}`
+  if (top.limit === "lowest")
+    return `${start}, below the lowest the rule allows → ${top.cutoff}`
+  return `${start} → ${top.cutoff}`
 }
 
 // How much to trust the prediction, from how many students submitted.
@@ -181,19 +186,28 @@ export function predictedGrade(total: number, cutoffList: Cutoff[]): Grade {
   )
 }
 
+// One row of the grade sheet: a grade, the totals it covers, and `limit`
+// when its cutoff was held at the highest/lowest the rule allows.
+export type GradeBand = {
+  grade: Grade
+  band: string
+  limit?: "highest" | "lowest"
+}
+
 // The band of totals each grade covers, the way a grade sheet shows it:
 //   A+ "88 and above", A "80–87", ..., E "48–55", F "below 48".
 // Works for the predicted cutoffs and the fixed lab ones. A grade whose
 // cutoff equals the one above it gets no totals at all: "none".
-export function gradeBands(
-  cutoffList: Cutoff[]
-): { grade: Grade; band: string }[] {
-  const bands: { grade: Grade; band: string }[] = cutoffList.map((c, g) => {
-    if (g === 0) return { grade: c.grade, band: `${c.cutoff} and above` }
+export function gradeBands(cutoffList: Cutoff[]): GradeBand[] {
+  const bands: GradeBand[] = cutoffList.map((c, g) => {
+    const limit = c.limit ? { limit: c.limit } : {}
+    if (g === 0)
+      return { grade: c.grade, band: `${c.cutoff} and above`, ...limit }
     const top = cutoffList[g - 1].cutoff - 1 // one below the grade above
-    if (top < c.cutoff) return { grade: c.grade, band: "none" }
-    if (top === c.cutoff) return { grade: c.grade, band: String(c.cutoff) }
-    return { grade: c.grade, band: `${c.cutoff}–${top}` }
+    if (top < c.cutoff) return { grade: c.grade, band: "none", ...limit }
+    if (top === c.cutoff)
+      return { grade: c.grade, band: String(c.cutoff), ...limit }
+    return { grade: c.grade, band: `${c.cutoff}–${top}`, ...limit }
   })
   bands.push({ grade: "F", band: `below ${cutoffList.at(-1)?.cutoff ?? 35}` })
   return bands
