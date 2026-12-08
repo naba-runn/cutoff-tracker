@@ -11,7 +11,7 @@ import {
   gradeBands,
   predictCutoffs,
   predictedGrade,
-  robustSpread,
+  winsorize,
   workingText,
   type Cutoff,
 } from "@/lib/prediction"
@@ -94,29 +94,36 @@ const CLASS = Array.from({ length: 40 }, (_, i) => 30 + ((i * 37) % 66))
 // A middling class of 40 whose cutoffs don't hit the limits: totals 50–74.
 const MID = Array.from({ length: 40 }, (_, i) => 50 + ((i * 7) % 25))
 
-describe("robustSpread", () => {
-  it("is the interquartile range ÷ 1.349", () => {
-    // Quartiles of 10, 20, ..., 90 are 30 and 70 → 40 / 1.349.
+describe("winsorize", () => {
+  it("pulls a total outside a fence in to the fence", () => {
+    // Quartiles of 10, 20, ..., 90 are 30 and 70 (IQR 40): fences −30 and
+    // 130, so nothing moves. Add a 400 and it is pulled in to its fence.
     const totals = [10, 20, 30, 40, 50, 60, 70, 80, 90]
-    expect(robustSpread(totals)).toBeCloseTo(40 / 1.349, 6)
+    expect(winsorize(totals)).toEqual(totals)
+    const withOutlier = winsorize([...totals, 400])
+    const sorted = [...totals, 400].sort((a, b) => a - b)
+    expect(withOutlier.at(-1)).toBeLessThan(400)
+    expect(withOutlier.at(-1)).toBeGreaterThanOrEqual(sorted.at(-2)!)
   })
 
-  it("draws a line between entries when a quartile falls between them", () => {
-    // 4 totals: the 25th percentile is 1/4 of the way from 20 to 30 → 22.5,
-    // the 75th is 3/4 of the way from 30 to 40 → 37.5.
-    expect(robustSpread([40, 10, 30, 20])).toBeCloseTo(15 / 1.349, 6)
+  it("never drops a total: the count stays the same", () => {
+    const junk = [...MID, 0, 0, 100]
+    expect(winsorize(junk)).toHaveLength(junk.length)
   })
 
-  it("is 0 when everyone has the same total", () => {
-    expect(robustSpread(Array(20).fill(60))).toBe(0)
+  it("moves a junk 0 up to the low fence", () => {
+    const clamped = winsorize([...MID, 0])
+    expect(clamped.at(-1)).toBeGreaterThan(30)
   })
 })
 
 describe("predictCutoffs", () => {
-  it("applies the rule to the average and robust spread, each to 1 decimal", () => {
-    const result = predictCutoffs(MID)
-    expect(result.mean).toBe(Math.round(meanAndSd(MID).mean * 10) / 10)
-    expect(result.spread).toBe(Math.round(robustSpread(MID) * 10) / 10)
+  it("uses the mean and SD of the winsorized totals, each to 1 decimal", () => {
+    const junk = [...MID, 0, 0]
+    const result = predictCutoffs(junk)
+    const { mean, sd } = meanAndSd(winsorize(junk))
+    expect(result.mean).toBe(Math.round(mean * 10) / 10)
+    expect(result.spread).toBe(Math.round(sd * 10) / 10)
     expect(result.cutoffs).toEqual(cutoffs(result.mean, result.spread))
   })
 
@@ -141,9 +148,9 @@ describe("predictCutoffs", () => {
   it("barely moves A+ when two junk low totals are added", () => {
     const before = predictCutoffs(MID).cutoffs[0].cutoff
     const after = predictCutoffs([...MID, 0, 0]).cutoffs[0].cutoff
-    // The spread hardly changes; the small move left comes from the
-    // average, which two zeros still pull down a little.
-    expect(Math.abs(after - before)).toBeLessThanOrEqual(3)
+    // The zeros are pulled in to the low fence, so they only nudge the
+    // average and spread.
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(2)
 
     // With the plain standard deviation the same two zeros would push A+
     // up by over 10 marks: what the robust spread is there to stop.
@@ -151,6 +158,29 @@ describe("predictCutoffs", () => {
     const junk = meanAndSd([...MID, 0, 0])
     const sdAfter = cutoffs(junk.mean, junk.sd)[0].cutoff
     expect(sdAfter - sdBefore).toBeGreaterThan(10)
+  })
+})
+
+describe("genuine tails", () => {
+  // A bunched middle (55–75) with a few students genuinely further out,
+  // inside the fences (about 40 and 90): 42, 45, 48 and 85, 88.
+  const middle = Array.from({ length: 30 }, (_, i) => 55 + ((i * 7) % 21))
+  const totals = [...middle, 42, 45, 48, 85, 88]
+
+  it("keeps the spread close to the plain SD when the tails are real", () => {
+    const plain = meanAndSd(totals).sd
+    expect(Math.abs(predictCutoffs(totals).spread - plain)).toBeLessThan(0.1)
+  })
+
+  it("does clamp tails beyond 1.5 × IQR, even real ones", () => {
+    // The same middle squeezed to 60–70 puts its fences near 52 and 78,
+    // so 45 and 85 are pulled in: the spread drops below the plain SD.
+    const tight = [
+      ...Array.from({ length: 30 }, (_, i) => 60 + (i % 11)),
+      45,
+      85,
+    ]
+    expect(predictCutoffs(tight).spread).toBeLessThan(meanAndSd(tight).sd)
   })
 })
 

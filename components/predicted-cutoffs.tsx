@@ -107,10 +107,10 @@ export function PredictedCutoffs({
             75 and 90.
           </p>
           <p>
-            &quot;Spread&quot; is the gap between the middle half of the
-            submitted totals divided by 1.349. For normally spread marks
-            that&apos;s the same as the standard deviation, but a few mistyped
-            or extreme entries can&apos;t inflate it.
+            Before that, any total far outside the middle half of the submitted
+            totals is pulled in to a fence (not removed), so a few mistyped or
+            extreme entries can&apos;t drag the cutoffs. The average and spread
+            (standard deviation) are then worked out from every total.
           </p>
           <p className="font-medium text-foreground tabular-nums">
             {workingText(prediction)}

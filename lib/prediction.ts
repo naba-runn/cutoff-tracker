@@ -9,14 +9,17 @@
 // We only have the marks students chose to submit, not the whole class, so
 // we use their average and spread as the class's.
 //
-// "Spread" here is NOT the plain standard deviation. Our samples are small
-// and self-reported, so a couple of junk or extreme entries (a 0 typed by
-// mistake, a troll's 100) can blow the standard deviation up, and A+ uses
-// average + 2 × spread, which doubles the damage. Instead we use the
-// interquartile range (the gap between the 25th and 75th percentile totals)
-// divided by 1.349. For normally spread marks that gives the same number as
-// the standard deviation, but entries at the extremes barely move it.
-// See robustSpread.
+// Before working out the average and spread we "winsorize" the totals:
+// any total far outside the middle half of the class is pulled in to the
+// edge of a fence, not dropped. Why:
+//   - The plain standard deviation lets a few junk entries dominate. Our
+//     samples are small and self-reported, so a mistyped 0 or a troll's 100
+//     can blow it up, and A+ = average + 2 × spread doubles the damage.
+//   - The interquartile range ignores the tails entirely, so it
+//     underestimates the spread when the middle of the class is bunched
+//     together but real students sit further out.
+//   - Clamping keeps every entry (and its count) but limits how much an
+//     extreme one can pull. See winsorize.
 //
 // Plain functions, no database code. Only aggregates leave the server.
 
@@ -70,7 +73,7 @@ export function labGrade(total: number): Grade {
 export type Prediction = {
   cutoffs: Cutoff[] // from A+ down to E
   mean: number // the average used, to 1 decimal place
-  spread: number // the spread used (robustSpread), to 1 decimal place
+  spread: number // the spread used (SD of the winsorized totals), 1 decimal
   confidence: Confidence
 }
 
@@ -113,11 +116,20 @@ function quantile(sorted: number[], p: number): number {
   return sorted[below] + (sorted[above] - sorted[below]) * (position - below)
 }
 
-// The spread of some totals (at least one), used in place of the standard
-// deviation: the interquartile range ÷ 1.349 (see the top of this file).
-export function robustSpread(totals: number[]): number {
+// Pulls in totals far from the middle half of the class (see the top of
+// this file). The fences are Q1 − 1.5 × IQR and Q3 + 1.5 × IQR, where Q1
+// and Q3 are the 25th and 75th percentile totals and IQR = Q3 − Q1; a total
+// outside a fence becomes that fence. Nothing is dropped: the result has
+// the same number of totals, in the same order.
+// e.g. 0 in a class whose middle half is 56–68 (IQR 12) becomes 38.
+export function winsorize(totals: number[]): number[] {
   const sorted = [...totals].sort((a, b) => a - b)
-  return (quantile(sorted, 0.75) - quantile(sorted, 0.25)) / 1.349
+  const q1 = quantile(sorted, 0.25)
+  const q3 = quantile(sorted, 0.75)
+  const iqr = q3 - q1
+  const lowFence = q1 - 1.5 * iqr
+  const highFence = q3 + 1.5 * iqr
+  return totals.map((t) => Math.min(highFence, Math.max(lowFence, t)))
 }
 
 // Rounds to 1 decimal place, e.g. 55.24 → 55.2.
@@ -125,7 +137,8 @@ function round1(x: number): number {
   return Math.round(x * 10) / 10
 }
 
-// The predicted cutoffs from the submitted totals (at least one). The
+// The predicted cutoffs from the submitted totals (at least one): the
+// mean and population standard deviation of the winsorized totals. The
 // average and spread are rounded to 1 decimal place BEFORE the rule is
 // applied, so the working shown on the page ("55.2 + 2 × 13.1 = 81.4")
 // adds up exactly to the cutoff we show.
@@ -134,8 +147,9 @@ export function predictCutoffs(totals: number[]): {
   spread: number
   cutoffs: Cutoff[]
 } {
-  const mean = round1(meanAndSd(totals).mean)
-  const spread = round1(robustSpread(totals))
+  const clamped = meanAndSd(winsorize(totals))
+  const mean = round1(clamped.mean)
+  const spread = round1(clamped.sd)
   return { mean, spread, cutoffs: cutoffs(mean, spread) }
 }
 
