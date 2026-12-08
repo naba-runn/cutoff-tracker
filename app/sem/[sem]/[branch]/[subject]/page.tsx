@@ -18,6 +18,7 @@ import { isLabSubject, structureFor } from "@/lib/marks"
 import { pickerHref } from "@/lib/picker"
 import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
 import type { StatsResponse } from "@/lib/stats"
+import { poolBranches } from "@/lib/shared-subjects"
 import { getSubjectStats } from "@/lib/stats-cache"
 
 // The page includes the subject's stats, so it's rebuilt at most every 60
@@ -89,6 +90,12 @@ export default async function SubjectPage(
     notFound()
   }
 
+  // The branch labels in this subject's pool, e.g. ["AIML", "CCE", "CS",
+  // "IT"]; just one for a subject that isn't shared.
+  const sharedWith = poolBranches(sem, branch.slug, subject.slug).map(
+    (slug) => findBranch(sem, slug)?.label ?? slug.toUpperCase()
+  )
+
   return (
     <main className="flex flex-1 flex-col gap-5 py-4 sm:py-6">
       <div className="flex flex-col gap-3">
@@ -111,6 +118,15 @@ export default async function SubjectPage(
           </h1>
           {subject.code && (
             <p className="text-sm text-muted-foreground">{subject.code}</p>
+          )}
+          {/* A shared subject's numbers come from several branches: say
+              so, or students wonder why they change when their own class
+              didn't submit. */}
+          {sharedWith.length > 1 && (
+            <p className="text-sm text-pretty text-muted-foreground">
+              Shared by {listText(sharedWith)}: stats and cutoffs include all{" "}
+              {sharedWith.length} branches.
+            </p>
           )}
           {subject.unofficial && (
             <p className="text-sm text-pretty text-muted-foreground">
@@ -179,4 +195,11 @@ async function loadStats(
     console.error("Failed to load stats for the page:", error)
     return null
   }
+}
+
+// ["A", "B", "C"] → "A, B and C"
+function listText(items: string[]): string {
+  return items.length <= 1
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
 }

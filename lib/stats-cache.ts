@@ -19,6 +19,7 @@ import {
   buildStatsResponse,
   statsTag,
 } from "@/lib/subject-stats"
+import { poolBranches, poolKey } from "@/lib/shared-subjects"
 import { getTotals } from "@/lib/submissions"
 
 export function getSubjectStats(
@@ -28,14 +29,21 @@ export function getSubjectStats(
   subject: string,
   isLab: boolean
 ): Promise<StatsResponse> {
+  // A shared subject reads every branch in its pool, and all those branches'
+  // pages share one cached copy (same key and tag).
+  const branches = poolBranches(sem, branch, subject)
+  const pool = poolKey(branches)
   const load = unstable_cache(
     async () =>
-      buildStatsResponse(await getTotals(session, sem, branch, subject), isLab),
-    // The cache key: one entry per subject per session.
-    ["subject-stats", session, String(sem), branch, subject, String(isLab)],
+      buildStatsResponse(
+        await getTotals(session, sem, branches, subject),
+        isLab
+      ),
+    // The cache key: one entry per subject (or pool) per session.
+    ["subject-stats", session, String(sem), pool, subject, String(isLab)],
     {
       revalidate: STATS_CACHE_SECONDS,
-      tags: [statsTag(session, sem, branch, subject)],
+      tags: [statsTag(session, sem, pool, subject)],
     }
   )
   return load()

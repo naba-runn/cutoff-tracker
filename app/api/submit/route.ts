@@ -42,6 +42,7 @@ import {
   type Structure,
 } from "@/lib/marks"
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
+import { poolBranches, poolKey } from "@/lib/shared-subjects"
 import { statsTag } from "@/lib/subject-stats"
 import { entryClosedReason, getCurrentSession } from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
@@ -173,7 +174,10 @@ export async function POST(request: Request) {
   // clear them so the next look, like the refresh the page does after this
   // submit, reads the database again. `expire: 0` means nobody is shown the
   // old copy while the new one is worked out.
-  revalidateTag(statsTag(session, sem, branch.slug, subject.slug), {
+  // For a shared subject that's the whole pool's copy, so every branch's
+  // page for it updates.
+  const branches = poolBranches(sem, branch.slug, subject.slug)
+  revalidateTag(statsTag(session, sem, poolKey(branches), subject.slug), {
     expire: 0,
   })
 
@@ -185,7 +189,7 @@ export async function POST(request: Request) {
     const others = await getTotals(
       session,
       sem,
-      branch.slug,
+      branches,
       subject.slug,
       browserId
     )
