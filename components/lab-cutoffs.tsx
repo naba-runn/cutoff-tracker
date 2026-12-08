@@ -11,10 +11,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { GradeBands } from "@/components/predicted-cutoffs"
+import { GradeChips } from "@/components/predicted-cutoffs"
 import { ShareButton } from "@/components/share-button"
 import { YourResult } from "@/components/your-result"
-import { LAB_CUTOFFS, gradeBands, labGrade } from "@/lib/prediction"
+import { LAB_CUTOFFS, labGrade } from "@/lib/prediction"
 
 type LabCutoffsProps = {
   yourTotal: number | null // set once this browser has submitted
@@ -48,7 +48,17 @@ export function LabCutoffs({
             percentile={yourPercentile}
           />
         )}
-        <GradeBands bands={gradeBands(LAB_CUTOFFS)} yours={yourGrade} />
+        <GradeChips
+          label="Cutoff for each grade (total out of 100)"
+          chips={[
+            ...LAB_CUTOFFS.map((c) => ({
+              grade: c.grade,
+              cutoff: String(c.cutoff),
+            })),
+            { grade: "F" as const, cutoff: "below 40" },
+          ]}
+          yours={yourGrade ? [yourGrade] : []}
+        />
 
         {subjectName && (
           <ShareButton subjectName={subjectName} variant="default" />
