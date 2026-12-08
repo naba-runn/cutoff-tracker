@@ -124,6 +124,16 @@
   },
   {
     "semester": 5,
+    "subject": "information-security",
+    "branches": ["cce", "it"]
+  },
+  {
+    "semester": 5,
+    "subject": "information-security-lab",
+    "branches": ["cce", "it"]
+  },
+  {
+    "semester": 5,
     "subject": "machine-learning",
     "branches": ["aiml", "cs"]
   },
@@ -131,5 +141,10 @@
     "semester": 5,
     "subject": "parallel-computer-architecture-and-programming",
     "branches": ["aiml", "cs"]
+  },
+  {
+    "semester": 5,
+    "subject": "web-technologies",
+    "branches": ["cce", "it"]
   }
 ]
