@@ -311,13 +311,13 @@
     "Object-Oriented Software Development Lab": 2
   },
   "5-DSE": {
-    "Engineering Economics & Financial Management": 3,
-    "Mathematical Foundations for Data Science-III": 3,
-    "Operations Research": 3,
-    "Deep Learning Techniques": 4,
-    "High Performance Computing": 3,
-    "Deep Learning Techniques Lab": 1,
-    "High Performance Computing Lab": 1
+    "Essentials of Management": 3,
+    "Big Data Analytics": 3,
+    "Parallel Computer Architecture and Programming": 3,
+    "Fundamentals of Machine Learning": 4,
+    "Data Privacy and Security": 3,
+    "Parallel Computer Architecture and Programming Lab": 1,
+    "Machine Learning Lab": 1
   },
   "6-DSE": {
     "Essentials of Management": 3,
@@ -365,12 +365,10 @@
   },
   "5-MNC": {
     "Multivariate Analysis": 3,
-    "Database Management Systems": 3,
+    "Algorithms and Computational Complexity": 4,
     "Engineering Economics & Financial Management": 3,
     "Artificial Intelligence": 3,
-    "Software Engineering": 4,
-    "Software Engineering Lab": 1,
-    "Database Management Systems Lab": 1
+    "Fundamentals of Machine Learning": 3
   },
   "6-MNC": {
     "Program Elective – 1/Minor Specialization": 3,
@@ -416,10 +414,10 @@
   },
   "5-CSFT": {
     "Software Application Design": 3,
-    "Embedded and Decentralized Finance": 3,
+    "Insuretech": 3,
     "Banking Technology": 3,
     "Statistics for Finance": 3,
-    "Operating System": 3,
+    "AI in Finance": 3,
     "Software Application Design Lab": 1,
     "Banking Technology Lab": 1
   },

@@ -6803,6 +6803,10 @@
               "name": "Technology Management (B1)"
             },
             {
+              "code": "MIE 3133",
+              "name": "Product Design, Development and Management"
+            },
+            {
               "code": "MIE 3229",
               "name": "Project Management (B2)"
             }
@@ -8492,22 +8496,22 @@
     {
       "code": "CCE",
       "name": "B.TECH. COMPUTER AND COMMUNICATION ENGINEERING",
-      "source": "Student post on r/Manipal_Academics (June 2026, 2024 batch); no course codes given",
+      "source": "Student post on r/Manipal_Academics (June 2026, 2024 batch); no course codes given there. 5th-sem codes (ICT 3129-3131) from the official V Sem B.Tech exam timetable (dated 02-12-2026)",
       "option_lists": [
         {
           "group": "FLEXIBLE CORE 1 (5th sem)",
           "kind": "flexible_core",
           "courses": [
             {
-              "code": null,
+              "code": "ICT 3129",
               "name": "Foundations of Internet of Things"
             },
             {
-              "code": null,
+              "code": "ICT 3130",
               "name": "Statistical Data Analysis"
             },
             {
-              "code": null,
+              "code": "ICT 3131",
               "name": "Web Technologies"
             }
           ]

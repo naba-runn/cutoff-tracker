@@ -52,12 +52,13 @@ const noFixes: Fixes = {
 describe("flexible-core slots are replaced by their options", () => {
   it("sem 5 IT: one page per Flexible Core 1 option", () => {
     const options = page(5, "it").filter((s) => s.group)
+    // Data Structures for Databases (ICT 3124) isn't running this session,
+    // so it's removed in fixes.json.
     expect(options.map((s) => s.slug)).toEqual([
-      "data-structures-for-databases",
       "software-project-management",
       "web-technologies",
     ])
-    expect(options[0].code).toBe("ICT 3124")
+    expect(options[0].code).toBe("ICT 3125")
     expect(options[0].group?.title).toBe("Flexible Core 1: pick yours")
     expect(options[0].group?.collapsed).toBe(false)
     expect(slugs(5, "it")).not.toContain("flexible-core-1-a1-b1-c1-d1")
@@ -174,11 +175,11 @@ describe("core subjects are unchanged", () => {
         const name = rawName.trim()
         if (classifySlot(name, sem) !== null) continue
         if (isRemovedSubject(sem, branch, slugify(name))) continue // MechX
-        expect(subjects, key).toContainEqual({
-          name,
-          slug: slugify(name),
-          credits,
-        })
+        // (Core subjects may also carry a course code from
+        // data/course-codes.json, hence objectContaining.)
+        expect(subjects, key).toContainEqual(
+          expect.objectContaining({ name, slug: slugify(name), credits })
+        )
       }
     }
   })
@@ -191,7 +192,9 @@ describe("core subjects are unchanged", () => {
       )) {
         const name = rawName.trim()
         if (!/mini project|honou?rs/i.test(name)) continue
-        expect(subjects).toContainEqual({ name, slug: slugify(name), credits })
+        expect(subjects).toContainEqual(
+          expect.objectContaining({ name, slug: slugify(name), credits })
+        )
         checked++
       }
     }

@@ -5,9 +5,12 @@
 // URL rules (slugs, casing) live in one place.
 
 import electives2024Batch from "@/data/electives/2024-batch.json"
+import courseCodesData from "@/data/course-codes.json"
 import electives2025to26 from "@/data/electives/2025-26.json"
 import fixesData from "@/data/electives/fixes.json"
+import retiredData from "@/data/retired-subjects.json"
 import subjectsData from "@/data/subjects.json"
+import unconfirmedData from "@/data/unconfirmed-credits.json"
 import {
   type Fixes,
   type MergeResult,
@@ -24,6 +27,19 @@ export type { SubjectGroup }
 // Shape of the JSON: { "3-CS": { "Data Structures": 4, ... }, ... }
 const data: Record<string, Record<string, number>> = subjectsData
 
+// The three small lists below share the same "semester-BRANCH" keys. Each
+// file also has a "_note" entry explaining it, which is skipped here.
+// Course codes of core subjects: { "5-CS": { "Machine Learning": "CSE 3148" } }
+const courseCodes = courseCodesData as unknown as Record<
+  string,
+  Record<string, string>
+>
+// Subjects taken off the site (not running): { "5-MNC": ["software-engineering"] }
+// Their rows stay in the database; old links redirect to the branch page.
+const retired = retiredData as unknown as Record<string, string[]>
+// Subjects whose credits are a guess for now: { "5-DSE": ["Big Data Analytics"] }
+const unconfirmed = unconfirmedData as unknown as Record<string, string[]>
+
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8]
 
 export type Branch = {
@@ -33,6 +49,7 @@ export type Branch = {
 }
 
 // name, slug, credits; options also have code, group and unofficial.
+// Core subjects get a code from data/course-codes.json when it lists one.
 // e.g. { name: "Signals & Systems", slug: "signals-and-systems", credits: 4 }
 export type Subject = MergedSubject
 
@@ -95,6 +112,17 @@ function mergedFor(sem: number, branch: Branch): MergeResult {
       programmeFor(sem, branch.code),
       fixes
     )
+    for (const subject of result.subjects) {
+      // Options already carry a code from their option list.
+      if (subject.group === undefined) {
+        const code = courseCodes[key]?.[subject.name]
+        if (code) subject.code = code
+      }
+      if (unconfirmed[key]?.includes(subject.name)) {
+        subject.creditsUnconfirmed = true
+      }
+    }
+    result.removedSlugs.push(...(retired[key] ?? []))
     merged.set(key, result)
   }
   return result
@@ -110,8 +138,9 @@ export function getCoreSubjects(sem: number, branch: Branch): Subject[] {
   return getSubjects(sem, branch).filter((s) => s.group === undefined)
 }
 
-// True for the old URL of a slot that has been replaced by its options, or
-// of an open elective (not tracked). Those URLs redirect to the branch page.
+// True for the old URL of a slot that has been replaced by its options, of
+// an open elective (not tracked), or of a subject that isn't running any
+// more (data/retired-subjects.json). Those URLs redirect to the branch page.
 export function isRemovedSubject(
   sem: number,
   branch: Branch,
