@@ -14,10 +14,13 @@ import { ChevronDown } from "lucide-react"
 import { MarksHistogram } from "@/components/marks-histogram"
 import { Bubble, FieldRow } from "@/components/omr"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
+import { RealCutoffsView } from "@/components/real-cutoffs"
 import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
+import type { Grade } from "@/lib/grade-check"
 import type { Structure } from "@/lib/marks"
 import { EXACT_EXTREMES_FROM } from "@/lib/privacy"
+import { hasRealCutoff } from "@/lib/real-cutoffs"
 import { moreToUnlock, type StatsResponse } from "@/lib/stats"
 
 // null while the first request is still on its way.
@@ -32,6 +35,7 @@ type SubjectStatsProps = {
   // False when the page already shows the predicted cutoffs in their own
   // card at the top (the "cutoffs-first" layout), so they aren't shown twice.
   showPrediction: boolean
+  yourGrade?: Grade | null // the grade this browser added after results
 }
 
 // The response once a subject has enough submissions to show stats.
@@ -44,6 +48,7 @@ export function SubjectStats({
   structure,
   yourTotal,
   showPrediction,
+  yourGrade = null,
 }: SubjectStatsProps) {
   if (loaded === null) {
     return <p className="text-sm text-muted-foreground">Loading stats…</p>
@@ -80,6 +85,7 @@ export function SubjectStats({
       stats={stats}
       yourTotal={yourTotal}
       showPrediction={showPrediction}
+      yourGrade={yourGrade}
     />
   )
 }
@@ -137,10 +143,12 @@ function StatsView({
   stats,
   yourTotal,
   showPrediction,
+  yourGrade,
 }: {
   stats: EnoughStats
   yourTotal: number | null
   showPrediction: boolean
+  yourGrade: Grade | null
 }) {
   // While there are few submissions the server rounds highest/lowest to the
   // nearest 5 (see lib/privacy.ts); "≈" shows they aren't exact.
@@ -185,9 +193,24 @@ function StatsView({
     <div className="flex flex-col gap-6">
       {/* The answer first. Lab subjects have fixed cutoffs instead
           (components/lab-cutoffs.tsx), so stats.prediction is null. */}
-      {showPrediction && stats.prediction && (
-        <PredictedCutoffs prediction={stats.prediction} yourTotal={yourTotal} />
-      )}
+      {/* After results, real cutoffs (when there are any) take the
+          prediction's place. */}
+      {showPrediction &&
+        (stats.realCutoffs && hasRealCutoff(stats.realCutoffs) ? (
+          <RealCutoffsView
+            real={stats.realCutoffs}
+            prediction={stats.prediction}
+            yourGrade={yourGrade}
+            yourTotal={yourTotal}
+          />
+        ) : (
+          stats.prediction && (
+            <PredictedCutoffs
+              prediction={stats.prediction}
+              yourTotal={yourTotal}
+            />
+          )
+        ))}
 
       <Tiles tiles={mainTiles} />
 

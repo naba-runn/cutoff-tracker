@@ -12,11 +12,15 @@
 //     Each cutoff says whether it was held at its cap or floor (`clamp`).
 //     null for lab subjects: their cutoffs are fixed (LAB_CUTOFFS), not
 //     worked out from marks.
+//     Also `realCutoffs`: the cutoffs read off students' grades after
+//     results (lib/real-cutoffs.ts), when `graded` entries are passed in;
+//     null otherwise (labs, or SHOW_REAL_CUTOFFS off).
 //
 // Only aggregates come out of here, never individual marks.
 
 import { applyPrivacy } from "@/lib/privacy"
 import { confidenceLabel, predictCutoffs } from "@/lib/prediction"
+import { type GradedEntry, realCutoffs } from "@/lib/real-cutoffs"
 import { MIN_SUBMISSIONS, computeStats, type StatsResponse } from "@/lib/stats"
 
 // How long a subject's stats are reused before the database is asked
@@ -27,7 +31,8 @@ export const STATS_CACHE_SECONDS = 60
 
 export function buildStatsResponse(
   totals: number[],
-  isLab: boolean
+  isLab: boolean,
+  graded: GradedEntry[] | null = null // entries with a grade, if loaded
 ): StatsResponse {
   // Not enough data yet: only reveal how many submissions there are.
   if (totals.length < MIN_SUBMISSIONS) {
@@ -44,6 +49,7 @@ export function buildStatsResponse(
           ...predictCutoffs(totals),
           confidence: confidenceLabel(totals.length),
         },
+    realCutoffs: isLab || graded === null ? null : realCutoffs(graded),
   }
 }
 

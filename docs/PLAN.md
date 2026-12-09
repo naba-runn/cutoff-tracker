@@ -254,11 +254,25 @@ and to u/Super382946 for the grading rule (Desmos graph).
   student's total with the grade they reported, and show how often it
   matched (privately, e.g. a script or an admin-only report at first).
 
-4B. Learned cutoffs
-- lib/cutoffs.ts: from (total, final_grade) pairs, for each boundary find
-  the lowest total with the higher grade and the highest total with the
-  lower grade; report the cutoff as that range. Only report if ≥5 people
-  have each of the two grades.
+4B. Learned cutoffs (real cutoffs)
+- lib/real-cutoffs.ts: from (total, end-sem, final_grade) entries, one
+  number per cutoff: the lowest total that got the higher grade, among
+  entries that agree with each other. The gap to the highest total of the
+  lower grade decides whether to show it: 1 → shown; 2–3 → shown with
+  "approx"; more → "Need a few more grades". Needs ≥5 entries with each
+  of the two grades. Up to 1 contradicting entry is left out (kept in the
+  database, counted); more than 1 hides that cutoff. F entries with
+  end-sem ≤ 18 are left out (they failed on the end-sem rule).
+- Cutoffs the grades don't give are "estimated" from the grading rule
+  fitted to the ones they do (≥2 needed), shown only when pinned to 3
+  values or fewer.
+- Shown only while SHOW_REAL_CUTOFFS (lib/site-config.ts) is on: off
+  until the first batch is checked privately with
+  `npx tsx --env-file=.env.local scripts/real-cutoffs.ts`. Then a subject
+  with at least one real cutoff shows one "Real cutoffs" table as the
+  headline ("Lowest total that got each grade, from N students' reported
+  grades"), with the marks-based prediction folded into "What we
+  predicted before results".
 - "Past cutoffs" section on subject pages for previous sessions.
 - Compare learned cutoffs with what the rule (Step 2B) predicted for that
   session, and show how far off the prediction was. If it's consistently
@@ -266,7 +280,7 @@ and to u/Super382946 for the grading rule (Desmos graph).
 - Tests incl. overlapping ranges.
 
 ## Running the site [YOU]
-Nothing is worked out from the date. lib/site-config.ts holds three
+Nothing is worked out from the date. lib/site-config.ts holds four
 settings; change them, open a PR, and they go live when it's merged and
 deployed. `npm test` checks them, so a typo fails CI.
 
@@ -274,6 +288,8 @@ deployed. `npm test` checks them, so a typo fails CI.
   stats only count it.
 - OPEN_SEMESTERS: semesters that accept marks.
 - GRADE_ENTRY_SEMESTERS: semesters that accept a final grade (Step 4A).
+- SHOW_REAL_CUTOFFS: show real cutoffs from students' grades (Step 4B).
+  Off until the first batch has been checked with scripts/real-cutoffs.ts.
 
 Both lists must match the session type (odd semesters in an odd session,
 even in an even one). They're independent of each other: marks need

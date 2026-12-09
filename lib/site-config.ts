@@ -18,3 +18,9 @@ export const OPEN_SEMESTERS: number[] = [1, 3, 5, 7]
 // Separate from OPEN_SEMESTERS: results usually come out after the session
 // has moved on. Empty = grade entry closed everywhere.
 export const GRADE_ENTRY_SEMESTERS: number[] = []
+
+// Show the real cutoffs worked out from students' grades (Step 5) on
+// subject pages. Off until the first batch has been checked privately
+// (npx tsx --env-file=.env.local scripts/real-cutoffs.ts); once on, every
+// subject with enough grades shows them automatically.
+export const SHOW_REAL_CUTOFFS = false

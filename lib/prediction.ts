@@ -90,11 +90,22 @@ function ceilClean(x: number): number {
 export function cutoffs(mean: number, spread: number): Cutoff[] {
   return GRADE_RULES.map((rule) => {
     const raw = mean + rule.k * spread
-    const cutoff = ceilClean(Math.min(rule.hi, Math.max(rule.lo, raw)))
     const clamp: Clamp =
       raw >= rule.hi ? "cap" : raw <= rule.lo ? "floor" : null
-    return { grade: rule.grade, cutoff, clamp }
+    return { grade: rule.grade, cutoff: ruleCutoff(rule, mean, spread), clamp }
   })
+}
+
+// One grade's cutoff from the class average and spread (what cutoffs()
+// works out for each grade). Also used to fit real cutoffs
+// (lib/real-cutoffs.ts), which tries many averages and spreads.
+export function ruleCutoff(
+  rule: (typeof GRADE_RULES)[number],
+  mean: number,
+  spread: number
+): number {
+  const raw = mean + rule.k * spread
+  return ceilClean(Math.min(rule.hi, Math.max(rule.lo, raw)))
 }
 
 // How many grades are held at their cap, e.g. for "most cutoffs here are

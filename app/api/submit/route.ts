@@ -322,6 +322,16 @@ async function saveGradeOnly(entry: {
     )
   }
 
+  // The real cutoffs (lib/real-cutoffs.ts) may have changed: clear the
+  // subject's cached stats, as a marks submit does.
+  const branches = poolBranches(entry.sem, entry.branch, entry.subject)
+  revalidateTag(
+    statsTag(session, entry.sem, poolKey(branches), entry.subject),
+    {
+      expire: 0,
+    }
+  )
+
   return Response.json({
     ok: true,
     total: saved.total,
