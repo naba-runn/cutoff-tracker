@@ -23,6 +23,13 @@
 // "2026-27-odd", set in lib/site-config.ts); the browser never chooses it.
 // Only semesters in OPEN_SEMESTERS accept marks.
 //
+// After results (semesters in GRADE_ENTRY_SEMESTERS) the browser can also
+// send `finalGrade` ("A+" … "F") for a theory subject: with the marks, or
+// on its own to add it to this browser's existing entry. While grade entry
+// is open, new theory marks must come with the grade. A grade that can't go
+// with the total (like a C with 100) is refused; see lib/grade-check.ts.
+// A grade on its own gets { ok: true, total: 82, finalGrade: "A" } back.
+//
 // The browser also sends `turnstileToken`: proof from Cloudflare Turnstile
 // (an invisible bot check) that a real browser filled in the form.
 //
@@ -33,6 +40,7 @@
 
 import { revalidateTag } from "next/cache"
 
+import { type Grade, checkGrade, isGrade, takesGrade } from "@/lib/grade-check"
 import {
   TOTAL_MAX,
   checkBreakdown,
@@ -44,7 +52,11 @@ import {
 import { findBranch, findSubject, parseSemester } from "@/lib/subjects"
 import { poolBranches, poolKey } from "@/lib/shared-subjects"
 import { statsTag } from "@/lib/subject-stats"
-import { entryClosedReason, getCurrentSession } from "@/lib/session"
+import {
+  entryClosedReason,
+  getCurrentSession,
+  isGradeEntryOpen,
+} from "@/lib/session"
 import { MIN_SUBMISSIONS, percentBelow } from "@/lib/stats"
 import { getTotals } from "@/lib/submissions"
 import { getSupabase } from "@/lib/supabase-server"
@@ -55,6 +67,16 @@ const UUID_PATTERN =
 
 function badRequest(message: string) {
   return Response.json({ error: message }, { status: 400 })
+}
+
+function failedBotCheck() {
+  return Response.json(
+    {
+      error:
+        "Couldn't confirm you're not a bot. Please refresh the page and try again.",
+    },
+    { status: 403 } // 403 = "Forbidden"
+  )
 }
 
 export async function POST(request: Request) {
@@ -84,23 +106,48 @@ export async function POST(request: Request) {
   //    Grade entry (Step 4A) is controlled separately from marks entry:
   //    marks need OPEN_SEMESTERS, a grade needs GRADE_ENTRY_SEMESTERS, and a
   //    grade on its own (for an existing entry) ignores OPEN_SEMESTERS.
-  //    A request with neither is treated as marks, and step 5 rejects it.
+  //    A request with neither is treated as marks, and step 6 rejects it.
   const hasGrade = body.finalGrade !== undefined
   const hasMarks = body.mode !== undefined || !hasGrade
   const closed = entryClosedReason(sem, { marks: hasMarks, grade: hasGrade })
   if (closed !== null) return badRequest(closed)
 
-  // Saving grades comes in Step 4A. (Unreachable while
-  // GRADE_ENTRY_SEMESTERS is empty.)
-  if (!hasMarks) return badRequest("Saving grades isn't available yet.")
+  // 4. The grade, if any (lib/grade-check.ts): theory subjects only, and
+  //    one of the seven real grades. While grade entry is open, new theory
+  //    marks must come with the grade, so every entry made after results
+  //    has one. (Whether the grade fits the total is checked once the
+  //    total is known.)
+  let finalGrade: Grade | null = null
+  if (hasGrade) {
+    if (!takesGrade(subject.name)) {
+      return badRequest("Labs have fixed cutoffs, so there's no grade to add.")
+    }
+    if (!isGrade(body.finalGrade)) {
+      return badRequest("Grade must be one of A+, A, B, C, D, E or F.")
+    }
+    finalGrade = body.finalGrade
+  } else if (isGradeEntryOpen(sem) && takesGrade(subject.name)) {
+    return badRequest("Results are out, so please add the grade you got too.")
+  }
 
-  // 4. Check the browser ID.
+  // 5. Check the browser ID.
   const browserId = body.browserId
   if (typeof browserId !== "string" || !UUID_PATTERN.test(browserId)) {
     return badRequest("Invalid browser ID.")
   }
 
-  // 5. Check the marks and round them up. A breakdown is checked against
+  // A grade on its own goes on this browser's existing entry.
+  if (!hasMarks && finalGrade !== null) {
+    return saveGradeOnly(body, {
+      sem,
+      branch: branch.slug,
+      subject: subject.slug,
+      browserId,
+      finalGrade,
+    })
+  }
+
+  // 6. Check the marks and round them up. A breakdown is checked against
   //    the subject's structure: theory (20/30/50) or lab (60/40, no mid-sem).
   //    `structure` stays null for total-only, since there's no breakdown.
   let internal: number | null = null
@@ -127,39 +174,45 @@ export async function POST(request: Request) {
     return badRequest('Mode must be "breakdown" or "total".')
   }
 
-  // 6. Bot check: ask Cloudflare whether the Turnstile token is genuine.
+  // A grade sent with the marks must fit them.
+  if (finalGrade !== null) {
+    const gradeProblem = checkGrade(finalGrade, total, endsem)
+    if (gradeProblem !== null) return badRequest(gradeProblem)
+  }
+
+  // 7. Bot check: ask Cloudflare whether the Turnstile token is genuine.
   //    (Checked after the cheap checks above, so a typo gets a helpful
   //    message instead of a call to Cloudflare.)
   if (!(await verifyTurnstileToken(body.turnstileToken))) {
-    return Response.json(
-      {
-        error:
-          "Couldn't confirm you're not a bot. Please refresh the page and try again.",
-      },
-      { status: 403 } // 403 = "Forbidden"
-    )
+    return failedBotCheck()
   }
 
-  // 7. Save it. If this browser already submitted for this subject this
+  // 8. Save it. If this browser already submitted for this subject this
   //    session, replace that row instead of adding a second one (see the
   //    unique constraint in supabase/schema.sql).
   const session = getCurrentSession()
-  const { error } = await getSupabase().from("submissions").upsert(
-    {
-      session,
-      semester: sem,
-      branch: branch.slug,
-      subject: subject.slug,
-      structure,
-      internal,
-      midsem,
-      endsem,
-      total,
-      browser_id: browserId,
-      updated_at: new Date().toISOString(), // created_at keeps the first time
-    },
-    { onConflict: "browser_id,session,semester,branch,subject" }
-  )
+  const { error } = await getSupabase()
+    .from("submissions")
+    .upsert(
+      {
+        session,
+        semester: sem,
+        branch: branch.slug,
+        subject: subject.slug,
+        structure,
+        internal,
+        midsem,
+        endsem,
+        total,
+        browser_id: browserId,
+        updated_at: new Date().toISOString(), // created_at keeps the first time
+        // Only sent when there is a grade, so a resubmission without one
+        // keeps the grade already saved (and the column isn't needed until
+        // grade entry opens).
+        ...(finalGrade !== null && { final_grade: finalGrade }),
+      },
+      { onConflict: "browser_id,session,semester,branch,subject" }
+    )
 
   if (error) {
     // Log the details on the server, but don't send them to the browser.
@@ -181,7 +234,7 @@ export async function POST(request: Request) {
     expire: 0,
   })
 
-  // 8. Work out where this total falls among everyone else's. The marks are
+  // 9. Work out where this total falls among everyone else's. The marks are
   //    already saved, so if this part fails just leave the percentile out.
   let percentile: number | null = null
   let count: number | null = null
@@ -203,4 +256,77 @@ export async function POST(request: Request) {
   }
 
   return Response.json({ ok: true, total, percentile, count })
+}
+
+// Adds a grade to this browser's existing entry for the subject, in the
+// current session. The grade is checked against the marks already saved
+// there, never against marks the browser sends.
+async function saveGradeOnly(
+  body: Record<string, unknown>,
+  entry: {
+    sem: number
+    branch: string
+    subject: string
+    browserId: string
+    finalGrade: Grade
+  }
+) {
+  if (!(await verifyTurnstileToken(body.turnstileToken))) {
+    return failedBotCheck()
+  }
+
+  const session = getCurrentSession()
+  const supabase = getSupabase()
+  const thisEntry = {
+    session,
+    semester: entry.sem,
+    branch: entry.branch,
+    subject: entry.subject,
+    browser_id: entry.browserId,
+  }
+
+  // 1. Find the marks this browser saved for the subject.
+  const { data: saved, error: findError } = await supabase
+    .from("submissions")
+    .select("total, endsem")
+    .match(thisEntry)
+    .maybeSingle()
+
+  if (findError) {
+    console.error("Failed to find submission for grade:", findError)
+    return Response.json(
+      { error: "Couldn't save your grade. Please try again." },
+      { status: 500 }
+    )
+  }
+  if (saved === null) {
+    return badRequest("Enter your marks first, then add your grade.")
+  }
+
+  // 2. The grade must fit those marks.
+  const gradeProblem = checkGrade(entry.finalGrade, saved.total, saved.endsem)
+  if (gradeProblem !== null) return badRequest(gradeProblem)
+
+  // 3. Save it on the same row.
+  const { error: updateError } = await supabase
+    .from("submissions")
+    .update({
+      final_grade: entry.finalGrade,
+      updated_at: new Date().toISOString(),
+    })
+    .match(thisEntry)
+
+  if (updateError) {
+    console.error("Failed to save grade:", updateError)
+    return Response.json(
+      { error: "Couldn't save your grade. Please try again." },
+      { status: 500 }
+    )
+  }
+
+  return Response.json({
+    ok: true,
+    total: saved.total,
+    finalGrade: entry.finalGrade,
+  })
 }
