@@ -16,11 +16,16 @@
 // It also remembers (in this browser's localStorage) what the student
 // submitted, so coming back to the page shows their entry again.
 //
+// After results (`gradeEntryOpen`, theory subjects only): the form also asks
+// for the grade, and a student who entered marks before results gets a
+// "Results out? Add your grade" box at the top (<GradeEntry>).
+//
 // Only used for semesters that are open (OPEN_SEMESTERS in
 // lib/site-config.ts): the page shows <SemesterClosed> for the others.
 
 import { useEffect, useState } from "react"
 
+import { GradeEntry } from "@/components/grade-entry"
 import { LabCutoffs } from "@/components/lab-cutoffs"
 import { MarksForm } from "@/components/marks-form"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
@@ -54,6 +59,8 @@ type SubjectPanelProps = {
   // The stats as the server loaded them with the page, or null if it
   // couldn't (then the browser asks /api/stats itself).
   initialStats: StatsResponse | null
+  // Results are out for this semester (GRADE_ENTRY_SEMESTERS).
+  gradeEntryOpen: boolean
 }
 
 export function SubjectPanel({
@@ -64,6 +71,7 @@ export function SubjectPanel({
   structure,
   sessionLabel,
   initialStats,
+  gradeEntryOpen,
 }: SubjectPanelProps) {
   // Bumped after every submit (and on "Try again"), which fetches the stats
   // again. Starts at 1, so it fetches once straight away, only when the
@@ -133,6 +141,14 @@ export function SubjectPanel({
     setSaved(stored)
   }, [sem, branch, subject])
 
+  // Grades are for theory subjects only (labs have fixed cutoffs).
+  const askGrade = gradeEntryOpen && structure === "theory"
+
+  function handleGradeSaved(newSaved: SavedSubmission) {
+    saveSubmission(sem, branch, subject, newSaved)
+    setSaved(newSaved)
+  }
+
   function handleSubmitted(newSaved: SavedSubmission) {
     saveSubmission(sem, branch, subject, newSaved)
     setSaved(newSaved)
@@ -183,8 +199,24 @@ export function SubjectPanel({
       saved={initial.saved}
       onSubmitted={handleSubmitted}
       describeGrade={describeGrade}
+      askGrade={askGrade}
     />
   )
+
+  // For a student who entered marks before results and hasn't added the
+  // grade yet: the one thing to do now, so it goes first. (Picked from the
+  // entry as it was when the page opened, so it stays put once saved.)
+  const gradeEntry = askGrade &&
+    initial.saved !== null &&
+    initial.saved.finalGrade === undefined && (
+      <GradeEntry
+        sem={sem}
+        branch={branch}
+        subject={subject}
+        saved={initial.saved}
+        onSaved={handleGradeSaved}
+      />
+    )
   const formIntro = (
     <CardDescription>
       Marks for {sessionLabel}. Anonymous. Only totals across all students are
@@ -215,6 +247,8 @@ export function SubjectPanel({
     const editing = saved !== null || initial.saved !== null
     return (
       <>
+        {gradeEntry}
+
         {/* 1. The answer: your grade (once submitted), the likely cutoffs
             (fixed ones for labs) with your row marked, and Share. */}
         {structure === "lab" ? (
@@ -280,6 +314,8 @@ export function SubjectPanel({
   // form-first: the subject needs more submissions, so adding yours leads.
   return (
     <>
+      {gradeEntry}
+
       <Card>
         <CardHeader>
           <CardTitle>Add your marks</CardTitle>

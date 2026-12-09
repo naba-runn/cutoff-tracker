@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 
 import { LabCutoffs } from "@/components/lab-cutoffs"
+import { GradeEntryWhenMarksClosed } from "@/components/grade-entry"
 import { SemesterClosed } from "@/components/semester-closed"
 import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectPanel } from "@/components/subject-panel"
@@ -16,7 +17,12 @@ import {
 } from "@/lib/subjects"
 import { isLabSubject, structureFor } from "@/lib/marks"
 import { pickerHref } from "@/lib/picker"
-import { getCurrentSession, isSemesterOpen, sessionLabel } from "@/lib/session"
+import {
+  getCurrentSession,
+  isGradeEntryOpen,
+  isSemesterOpen,
+  sessionLabel,
+} from "@/lib/session"
 import type { StatsResponse } from "@/lib/stats"
 import { poolBranches } from "@/lib/shared-subjects"
 import { getSubjectStats } from "@/lib/stats-cache"
@@ -147,9 +153,19 @@ export default async function SubjectPage(
           subjectName={subject.name}
           structure={structureFor(subject.name)}
           sessionLabel={sessionLabel(getCurrentSession())}
+          gradeEntryOpen={isGradeEntryOpen(sem)}
         />
       ) : (
         <>
+          {/* Results out but marks closed: a student who entered marks
+              can still add their grade (theory subjects only). */}
+          {isGradeEntryOpen(sem) && structureFor(subject.name) === "theory" && (
+            <GradeEntryWhenMarksClosed
+              sem={sem}
+              branch={branch.slug}
+              subject={subject.slug}
+            />
+          )}
           <SemesterClosed />
           {/* Fixed cutoffs are worth showing even when marks are closed. */}
           {structureFor(subject.name) === "lab" && (

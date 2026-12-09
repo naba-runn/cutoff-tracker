@@ -222,10 +222,15 @@ and to u/Super382946 for the grading rule (Desmos graph).
 - Nullable final_grade (A+, A, B, C, D, E, F).
 - Grade entry is controlled by GRADE_ENTRY_SEMESTERS in lib/site-config.ts
   (isGradeEntryOpen in lib/session.ts), independently of OPEN_SEMESTERS.
-  For a semester in that list, subject pages with an existing entry from
-  this browser show "Results out? Add the grade you got", which updates
-  the same row. This must also work when marks are closed for that
-  semester (the page currently shows only <SemesterClosed> then).
+  For a semester in that list, a theory subject's page:
+  - asks for the grade (GradeBubbles, A+ to F) in the marks form, and
+    requires it;
+  - shows a student who entered marks before results (no grade in this
+    browser's saved entry) a "Results out? Add your grade" box at the top
+    (components/grade-entry.tsx), which updates the same row;
+  - when marks are closed for that semester, still shows that box above
+    <SemesterClosed> to a student with a saved entry.
+  Labs never ask for a grade.
 - Grades only ever apply to CURRENT_SESSION: the session isn't switched
   until grade collection is done (see "Running the site"), so a grade
   always updates this browser's row in the current session. No

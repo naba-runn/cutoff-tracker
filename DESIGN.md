@@ -60,6 +60,10 @@ All text pairs pass WCAG AA (measured ratios are in the comments in
 - `DigitBoxes` (`components/your-result.tsx`): a total as `[0][7][1]`.
 - `GradeChips` (`components/predicted-cutoffs.tsx`): cutoffs as printed chips;
   yours filled.
+- `GradeBubbles` (`components/grade-bubbles.tsx`): the grade a student got,
+  A+ to F, as one boxed row of seven lettered bubbles (radio buttons
+  underneath). Used in the marks form and in `GradeEntry`, the "Results
+  out? Add your grade" box, after results.
 - `MarksHistogram`: columns of bubbles on a 0–100 axis, with a screen-reader
   table of the same numbers. No chart library.
 - Buttons: 44px+ tall, square. Main action solid print; others outlined.
