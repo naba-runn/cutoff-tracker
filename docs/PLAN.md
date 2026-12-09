@@ -233,10 +233,17 @@ and to u/Super382946 for the grading rule (Desmos graph).
 - /api/submit already does the checks (entryClosedReason in
   lib/session.ts): a request with only a `finalGrade` (no `mode`) is
   checked against GRADE_ENTRY_SEMESTERS and not OPEN_SEMESTERS; marks are
-  checked against OPEN_SEMESTERS; both together need both. Grade-only
-  requests currently stop with "Saving grades isn't available yet." 4A
-  replaces that with: validate the grade, require an existing row for
-  this browser/session/subject, and update its final_grade.
+  checked against OPEN_SEMESTERS; both together need both. A grade on
+  its own must find this browser's row for the subject in the current
+  session, and updates its final_grade (migration 006).
+- Grades are for theory subjects only (labs have fixed cutoffs). While
+  grade entry is open, new theory marks must come with the grade.
+- lib/grade-check.ts refuses grades that can't go with the total, using
+  loose limits (min–max total per grade): A+ 70–100, A 62–97, B 54–89,
+  C 46–81, D 38–73, E 30–65. F: any total if end-sem ≤ 18 (a pass needs
+  17.5/50 in end-sem, handbook §4.15.4, and 17.5 rounds up to 18);
+  total-only F up to 68; otherwise F up to 65. A grade on its own is
+  checked against the marks already saved, never ones the browser sends.
 - Check the grading rule (Step 2B) against real grades: for each subject
   with enough grades, compare the grade the rule predicts from each
   student's total with the grade they reported, and show how often it
