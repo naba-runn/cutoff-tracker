@@ -67,6 +67,7 @@ export type MergedSubject = {
   code?: string // course code, when the option list has one
   group?: SubjectGroup // set for options, not for core subjects
   unofficial?: boolean // true when the option list came from student posts
+  creditsUnconfirmed?: boolean // credits are a guess (data/unconfirmed-credits.json)
 }
 
 // ---- Recognising slots in data/subjects.json ----

@@ -24,6 +24,11 @@ create table public.submissions (
   endsem      smallint check (endsem   between 0 and 50),
   total       smallint not null check (total between 0 and 100),
 
+  -- The grade the student got, added after results (theory subjects only).
+  -- NULL = no grade given. The API checks it fits the total
+  -- (lib/grade-check.ts); the database only allows real grades.
+  final_grade text check (final_grade in ('A+', 'A', 'B', 'C', 'D', 'E', 'F')),
+
   browser_id  uuid        not null,  -- random ID from the student's browser
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),  -- last resubmission

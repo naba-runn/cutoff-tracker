@@ -1,0 +1,10 @@
+{
+  "_note": "Credits not yet confirmed (set to the usual 3 for theory, 1 for lab until someone checks). Keys are \"semester-BRANCH\"; names match data/subjects.json.",
+  "5-DSE": [
+    "Big Data Analytics",
+    "Parallel Computer Architecture and Programming",
+    "Data Privacy and Security",
+    "Parallel Computer Architecture and Programming Lab",
+    "Machine Learning Lab"
+  ]
+}

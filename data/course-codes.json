@@ -1,0 +1,137 @@
+{
+  "_note": "Course codes for core (non-elective) subjects, shown under the subject's title. Keys are \"semester-BRANCH\" like data/subjects.json; names must match it exactly. Sem 5 codes are from the official V Sem B.Tech exam timetable (dated 02-12-2026). Labs have no code there. Codes are shown only; they don't change which branches share a subject's stats (that is data/shared-subjects.json).",
+  "5-Aero": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Flight Dynamics and Control": "AAE 3121",
+    "Compressible Aerodynamics": "AAE 3122",
+    "Avionics and Navigation System": "AAE 3123"
+  },
+  "5-AIML": {
+    "Essentials of Management": "HUM 3022",
+    "Machine Learning": "CSE 3148",
+    "Fundamentals of Computer Vision": "CSE 3176",
+    "Finite Automata and Compiler Design": "CSE 3147",
+    "Parallel Computer Architecture and Programming": "CSE 3129"
+  },
+  "5-Auto": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Vehicle Chassis Systems": "AAE 3127",
+    "Heat Transfer": "AAE 3128",
+    "Electric Vehicle Technology": "AAE 3129"
+  },
+  "5-BioMed": {
+    "Engg Economics & Financial Management": "HUM 3021",
+    "Basic Clinical Science II": "BME 3121",
+    "Medical Devices": "BME 3122",
+    "Biomaterials": "BME 3123"
+  },
+  "5-BioTech": {
+    "Engg Economics & Financial Management": "HUM 3021",
+    "Bioinformatics": "BIO 3121",
+    "Bioprocess Engineering": "BIO 3122",
+    "Bioreaction Engineering": "BIO 3123",
+    "Downstream Processes – II": "BIO 3124"
+  },
+  "5-CCE": {
+    "Essentials of Management": "HUM 3022",
+    "Information Security": "ICT 3121",
+    "Embedded System Design": "ICT 3127",
+    "Wireless Communication and Computing": "ICT 3128"
+  },
+  "5-Chem": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Process Dynamics and Control": "CHE 3121",
+    "Process Modelling and Simulation": "CHE 3122",
+    "Process Design of Chemical Equipment": "CHE 3123",
+    "Transport Phenomena": "CHE 3124"
+  },
+  "5-Civil": {
+    "Essentials of Management": "HUM 3022",
+    "Basic Structural Steel Design": "CIE 3121",
+    "Applied Soil Engineering": "CIE 3122",
+    "Estimation, Costing and Project Management": "CIE 3123"
+  },
+  "5-CPS": {
+    "Essentials of Management": "HUM 3022",
+    "Cyber Physical System Design": "ICE 3126",
+    "Data Communication and Networks": "ICE 3127",
+    "Embedded Systems Design and Programming": "ICE 3128"
+  },
+  "5-CS": {
+    "Essentials of Management": "HUM 3022",
+    "Machine Learning": "CSE 3148",
+    "Cloud Computing and DevOps": "CSE 3130",
+    "Finite Automata and Compiler Design": "CSE 3147",
+    "Parallel Computer Architecture and Programming": "CSE 3129"
+  },
+  "5-CSFT": {
+    "Software Application Design": "CSF 3121",
+    "Banking Technology": "CSF 3123",
+    "Statistics for Finance": "CSF 3124",
+    "Insuretech": "CSF 3126",
+    "AI in Finance": "CSF 3127"
+  },
+  "5-DSE": {
+    "Essentials of Management": "HUM 3022",
+    "Big Data Analytics": "DSE 3125",
+    "Parallel Computer Architecture and Programming": "DSE 3126",
+    "Fundamentals of Machine Learning": "DSE 3127",
+    "Data Privacy and Security": "DSE 3128"
+  },
+  "5-ECE": {
+    "Engg Economics & Financial Management": "HUM 3021",
+    "Analog and Digital Communication": "ECE 3121",
+    "Microprocessors": "ECE 3122",
+    "Communication Networks": "ECE 3123"
+  },
+  "5-EEE": {
+    "Essentials of Management": "HUM 3022",
+    "Power System Analysis": "ELE 3121",
+    "Digital Signal Processing": "ELE 3122",
+    "Switchgear & Protection": "ELE 3123"
+  },
+  "5-ENI": {
+    "Essentials of Management": "HUM 3022",
+    "Industrial Automation & Drives": "ICE 3121",
+    "VLSI Design": "ICE 3122",
+    "Process Instrumentation and Control": "ICE 3123"
+  },
+  "5-Industrial": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Simulation Modeling and Analysis": "MIE 3127",
+    "Total Quality Management": "MIE 3128",
+    "Engineering System Design": "MIE 3129"
+  },
+  "5-IT": {
+    "Essentials of Management": "HUM 3022",
+    "Information Security": "ICT 3121",
+    "Embedded Systems": "ICT 3132",
+    "Software Engineering": "ICT 3123"
+  },
+  "5-Mech": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Geometric Modelling": "MIE 3121",
+    "Finite Element Methods": "MIE 3122",
+    "Heat and Mass Transfer": "MIE 3123"
+  },
+  "5-MechX": {
+    "Engg. Economics and Financial Management": "HUM 3021",
+    "Digital Signal Processing": "MTE 3121",
+    "Electric Drives": "MTE 3122",
+    "Hydraulics and Pneumatics Systems": "MTE 3124"
+  },
+  "5-MNC": {
+    "Multivariate Analysis": "MAT 3131",
+    "Algorithms and Computational Complexity": "MAT 3133",
+    "Engineering Economics & Financial Management": "HUM 3021",
+    "Artificial Intelligence": "MAT 3132",
+    "Fundamentals of Machine Learning": "CSS 3131"
+  },
+  "5-VLSI": {
+    "Engineering Economics and Financial Management": "HUM 3021",
+    "Microcontrollers and Embedded Systems": "ECE 3127",
+    "VLSI Testing": "ECE 3128",
+    "VLSI Fabrication Technology": "ECE 3129",
+    "Verification using System Verilog": "ECE 3130"
+  }
+}

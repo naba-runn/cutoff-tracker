@@ -1,0 +1,24 @@
+{
+  "_note": "Subjects taken off the site because they aren't running this session (Sem 5: checked against the official V Sem B.Tech exam timetable dated 02-12-2026). Their pages are gone and old links redirect to the branch's subject list. Their submissions are NOT deleted: rows stay in the database, unused. Keys are \"semester-BRANCH\"; values are URL slugs (the 'subject' column in submissions). Elective options also need a remove_courses entry in data/electives/fixes.json; core subjects are simply deleted from data/subjects.json.",
+  "5-Auto": ["advanced-engine-technology"],
+  "5-CSFT": ["embedded-and-decentralized-finance", "operating-system"],
+  "5-DSE": [
+    "engineering-economics-and-financial-management",
+    "mathematical-foundations-for-data-science-iii",
+    "operations-research",
+    "deep-learning-techniques",
+    "high-performance-computing",
+    "deep-learning-techniques-lab",
+    "high-performance-computing-lab"
+  ],
+  "5-EEE": ["distributed-generation-systems"],
+  "5-Industrial": ["technology-management"],
+  "5-IT": ["data-structures-for-databases"],
+  "5-Mech": ["design-for-manufacture-and-assembly"],
+  "5-MNC": [
+    "database-management-systems",
+    "software-engineering",
+    "software-engineering-lab",
+    "database-management-systems-lab"
+  ]
+}

@@ -4,7 +4,7 @@
     "names: course names that were cut off or messy in the source. Match by course code, or by the old name when there is no code.",
     "extra_slots: subjects.json entries that are flexible-core slots but don't say 'Flexible Core' in their name.",
     "minor_headings: heading text for a minor, keyed by its group name in the source, so one minor is spelled one way everywhere.",
-    "remove_courses: courses in the source lists that should not get a page (removed on request)."
+    "remove_courses: courses in the source lists that should not get a page (removed on request, or not running this session: the 5th-sem ones are missing from the official V Sem B.Tech exam timetable dated 02-12-2026)."
   ],
   "names": [
     {
@@ -55,6 +55,31 @@
       "programme": "IT",
       "code": "ICT 3224",
       "name": "Compiler Construction (D2)"
+    },
+    {
+      "programme": "IT",
+      "code": "ICT 3124",
+      "name": "Data Structures for Databases (A1)"
+    },
+    {
+      "programme": "EEE",
+      "code": "ELE 3125",
+      "name": "Distributed Generation Systems"
+    },
+    {
+      "programme": "Mech",
+      "code": "MIE 3124",
+      "name": "Design for Manufacture & Assembly (A1)"
+    },
+    {
+      "programme": "Industrial",
+      "code": "MIE 3131",
+      "name": "Technology Management (B1)"
+    },
+    {
+      "programme": "Auto",
+      "code": "AAE 3126",
+      "name": "Advanced Engine Technology"
     }
   ]
 }
