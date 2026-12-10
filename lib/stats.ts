@@ -2,6 +2,7 @@
 // Plain functions with no database code, used by both the server and the browser.
 
 import type { Prediction } from "@/lib/prediction"
+import type { RealCutoffs } from "@/lib/real-cutoffs"
 
 // Below this many submissions we show nothing but the count. With only a few
 // entries, stats like "highest" would reveal individual students' marks.
@@ -38,6 +39,9 @@ export type StatsResponse =
   | ({ enough: true } & SubjectStats & {
         extremesRounded: boolean
         prediction: Prediction | null // null for lab subjects (fixed cutoffs)
+        // From students' grades after results (lib/real-cutoffs.ts). null
+        // for labs, and while SHOW_REAL_CUTOFFS is off.
+        realCutoffs: RealCutoffs | null
       })
 
 // Rounds to 1 decimal place: 72.3456 → 72.3

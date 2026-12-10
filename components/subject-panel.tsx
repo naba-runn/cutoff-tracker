@@ -29,6 +29,7 @@ import { GradeEntry } from "@/components/grade-entry"
 import { LabCutoffs } from "@/components/lab-cutoffs"
 import { MarksForm } from "@/components/marks-form"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
+import { RealCutoffsView } from "@/components/real-cutoffs"
 import { SubjectStats, type LoadedStats } from "@/components/subject-stats"
 import { DigitBoxes } from "@/components/your-result"
 import { Button } from "@/components/ui/button"
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/card"
 import type { Structure } from "@/lib/marks"
 import { gradePhrase } from "@/lib/prediction"
+import { hasRealCutoff } from "@/lib/real-cutoffs"
 import { chooseLayout } from "@/lib/panel-layout"
 import {
   loadSubmission,
@@ -238,6 +240,7 @@ export function SubjectPanel({
           yourTotal={yourTotal}
           // In the cutoffs-first order they have their own card at the top.
           showPrediction={layout !== "cutoffs-first"}
+          yourGrade={saved?.finalGrade ?? null}
         />
       </CardContent>
     </Card>
@@ -257,6 +260,25 @@ export function SubjectPanel({
             yourPercentile={yourPercentile}
             subjectName={subjectName}
           />
+        ) : enoughStats?.realCutoffs &&
+          hasRealCutoff(enoughStats.realCutoffs) ? (
+          // After results: the real cutoffs are the headline, with the
+          // prediction folded away underneath.
+          <Card>
+            <CardHeader>
+              <CardTitle>Real cutoffs</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RealCutoffsView
+                real={enoughStats.realCutoffs}
+                prediction={enoughStats.prediction}
+                yourGrade={saved?.finalGrade ?? null}
+                yourTotal={yourTotal}
+                yourPercentile={yourPercentile}
+                subjectName={subjectName}
+              />
+            </CardContent>
+          </Card>
         ) : (
           enoughStats?.prediction && (
             <Card>

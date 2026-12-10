@@ -28,6 +28,37 @@ describe("buildStatsResponse", () => {
     expect(body.enough && body.prediction).toBeNull()
   })
 
+  it("has no real cutoffs unless graded entries are passed in", () => {
+    const body = buildStatsResponse(totals(20), false)
+    expect(body.enough && body.realCutoffs).toBeNull()
+  })
+
+  it("works out real cutoffs from graded entries (theory only)", () => {
+    const graded = [
+      ...[75, 78, 80, 84, 90].map((total) => ({
+        total,
+        endsem: null,
+        grade: "A" as const,
+      })),
+      ...[60, 65, 68, 70, 74].map((total) => ({
+        total,
+        endsem: null,
+        grade: "B" as const,
+      })),
+    ]
+    const body = buildStatsResponse(totals(20), false, graded)
+    if (!body.enough) throw new Error("expected stats")
+    expect(body.realCutoffs?.graded).toBe(10)
+    expect(body.realCutoffs?.cutoffs.find((c) => c.grade === "A")).toEqual({
+      grade: "A",
+      kind: "real",
+      value: 75,
+      approx: false,
+    })
+    const lab = buildStatsResponse(totals(20), true, graded)
+    expect(lab.enough && lab.realCutoffs).toBeNull()
+  })
+
   it("gives the same answer for the same totals (fixed seed)", () => {
     expect(buildStatsResponse(totals(40), false)).toEqual(
       buildStatsResponse(totals(40), false)

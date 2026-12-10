@@ -20,7 +20,8 @@ import {
   statsTag,
 } from "@/lib/subject-stats"
 import { poolBranches, poolKey } from "@/lib/shared-subjects"
-import { getTotals } from "@/lib/submissions"
+import { SHOW_REAL_CUTOFFS } from "@/lib/site-config"
+import { getGradedEntries, getTotals } from "@/lib/submissions"
 
 export function getSubjectStats(
   session: string,
@@ -37,13 +38,17 @@ export function getSubjectStats(
     async () =>
       buildStatsResponse(
         await getTotals(session, sem, branches, subject),
-        isLab
+        isLab,
+        // Grades are only read once real cutoffs are switched on (and
+        // never for labs), so nothing needs the final_grade column before.
+        SHOW_REAL_CUTOFFS && !isLab
+          ? await getGradedEntries(session, sem, branches, subject)
+          : null
       ),
-    // The cache key: one entry per subject (or pool) per session. "v3" is
-    // the shape of the result (one cutoff per grade with its average and
-    // spread): bumping
-    // it stops copies cached by an older version from being served.
-    ["subject-stats", "v3", session, String(sem), pool, subject, String(isLab)],
+    // The cache key: one entry per subject (or pool) per session. "v4" is
+    // the shape of the result (v4 added realCutoffs): bumping it stops
+    // copies cached by an older version from being served.
+    ["subject-stats", "v4", session, String(sem), pool, subject, String(isLab)],
     {
       revalidate: STATS_CACHE_SECONDS,
       tags: [statsTag(session, sem, pool, subject)],

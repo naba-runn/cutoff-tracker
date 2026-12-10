@@ -59,6 +59,11 @@ export default function PrivacyPage() {
           until it has {EXACT_EXTREMES_FROM}, the highest and lowest marks are
           rounded to the nearest 5.
         </p>
+        <p>
+          After results, the real cutoffs come from everyone&apos;s grades
+          together, and only once at least 5 people have reported each of the
+          two grades around a cutoff.
+        </p>
       </Section>
 
       <Section title="On your phone">
