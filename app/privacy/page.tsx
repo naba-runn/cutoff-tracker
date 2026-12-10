@@ -30,6 +30,10 @@ export default function PrivacyPage() {
         <p>When you submit marks for a subject, we save:</p>
         <ul className="list-disc space-y-1 pl-5 marker:text-primary">
           <li>your marks (internal, mid-sem and end-sem, or just the total)</li>
+          <li>
+            after results, the grade you got, if you add it (theory subjects
+            only), so the site can work out the real cutoffs
+          </li>
           <li>the session, semester, branch and subject</li>
           <li>
             an anonymous browser ID: a random code made by your browser, so
@@ -59,9 +63,10 @@ export default function PrivacyPage() {
 
       <Section title="On your phone">
         <p>
-          Your browser keeps the browser ID and your last entry for each
-          subject, so the form fills itself in when you come back. Clearing this
-          site&apos;s data in your browser removes them.
+          Your browser keeps the browser ID and your last entry for each subject
+          (and the grade, if you added one), so the form fills itself in when
+          you come back. Clearing this site&apos;s data in your browser removes
+          them.
         </p>
         <p>
           One preference cookie remembers your last semester and branch on this

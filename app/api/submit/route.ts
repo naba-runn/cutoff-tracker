@@ -31,7 +31,8 @@
 // A grade on its own gets { ok: true, total: 82, finalGrade: "A" } back.
 //
 // The browser also sends `turnstileToken`: proof from Cloudflare Turnstile
-// (an invisible bot check) that a real browser filled in the form.
+// (an invisible bot check) that a real browser filled in the form. Marks
+// need it; a grade on its own doesn't (see saveGradeOnly at the bottom).
 //
 // Anti-spam: one row per browser per subject per session (resubmitting
 // replaces it), and a Turnstile check before saving (see lib/turnstile.ts).
@@ -138,7 +139,7 @@ export async function POST(request: Request) {
 
   // A grade on its own goes on this browser's existing entry.
   if (!hasMarks && finalGrade !== null) {
-    return saveGradeOnly(body, {
+    return saveGradeOnly({
       sem,
       branch: branch.slug,
       subject: subject.slug,
@@ -261,20 +262,17 @@ export async function POST(request: Request) {
 // Adds a grade to this browser's existing entry for the subject, in the
 // current session. The grade is checked against the marks already saved
 // there, never against marks the browser sends.
-async function saveGradeOnly(
-  body: Record<string, unknown>,
-  entry: {
-    sem: number
-    branch: string
-    subject: string
-    browserId: string
-    finalGrade: Grade
-  }
-) {
-  if (!(await verifyTurnstileToken(body.turnstileToken))) {
-    return failedBotCheck()
-  }
-
+//
+// No Turnstile check here: a grade on its own can only change a row this
+// browser ID already made, and making that row needed the bot check. (So
+// the small "add your grade" box doesn't have to load Cloudflare's script.)
+async function saveGradeOnly(entry: {
+  sem: number
+  branch: string
+  subject: string
+  browserId: string
+  finalGrade: Grade
+}) {
   const session = getCurrentSession()
   const supabase = getSupabase()
   const thisEntry = {

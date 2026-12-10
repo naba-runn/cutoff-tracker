@@ -10,7 +10,7 @@ To add components to your app, run the following command:
 npx shadcn@latest add button
 ```
 
-This will place the UI components in the `components` directory.
+This places the UI components in the `components/ui` directory.
 
 ## Using components
 

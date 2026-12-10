@@ -2,6 +2,7 @@
 // so revisiting the page can prefill the form and say "you've already submitted".
 // Nothing here comes from the server: the API never sends rows back.
 
+import type { Grade } from "@/lib/grade-check"
 import type { ComponentKey, Mode } from "@/lib/marks"
 import { getCurrentSession } from "@/lib/session"
 
@@ -11,6 +12,9 @@ export type SavedSubmission = {
   total: string // the "Total only" field, as typed
   savedTotal: number // the total the server saved (after rounding up)
   percentile: number | null // from the server, at the time of submitting
+  // The grade the student said they got, once saved (after results).
+  // Missing from entries saved before grade entry existed.
+  finalGrade?: Grade
 }
 
 // One localStorage entry per subject per session, e.g.

@@ -11,6 +11,10 @@
 // Every mark is rounded UP to a whole number (see lib/marks.ts). The rounding
 // shown here is just a preview: the server redoes it before saving.
 //
+// After results (`askGrade`, theory subjects only), the form also asks for
+// the grade the student got, as a row of bubbles, and sends it with the
+// marks; the server refuses a grade that can't go with the total.
+//
 // Submitting sends the marks to POST /api/submit, which saves them to Supabase.
 // If `saved` is given (this browser submitted before), the form starts filled
 // in with those marks and the button says "Update".
@@ -28,6 +32,7 @@ import { Check } from "lucide-react"
 import Script from "next/script"
 import { useEffect, useRef, useState } from "react"
 
+import { GradeBubbles } from "@/components/grade-bubbles"
 import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
 import {
@@ -40,6 +45,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { getBrowserId } from "@/lib/browser-id"
+import type { Grade } from "@/lib/grade-check"
 import {
   MARK_STRUCTURES,
   TOTAL_MAX,
@@ -156,6 +162,9 @@ type MarksFormProps = {
   // when the stats can't say yet). Shown in the success message, so the
   // answer appears where the student is, not only at the top of the page.
   describeGrade: (total: number) => string | null
+  // Results are out (GRADE_ENTRY_SEMESTERS) and this is a theory subject:
+  // the grade is asked for, and required, with the marks.
+  askGrade: boolean
 }
 
 export function MarksForm({
@@ -167,6 +176,7 @@ export function MarksForm({
   saved,
   onSubmitted,
   describeGrade,
+  askGrade,
 }: MarksFormProps) {
   // The boxes to show in breakdown mode, e.g. Internal /60 and End-sem /40.
   const components = MARK_STRUCTURES[structure]
@@ -179,6 +189,7 @@ export function MarksForm({
     saved?.marks ?? { internal: "", midsem: "", endsem: "" }
   )
   const [total, setTotal] = useState(saved?.total ?? "")
+  const [grade, setGrade] = useState<Grade | null>(saved?.finalGrade ?? null)
 
   // True once this browser has an entry for this subject, so the next submit
   // replaces it.
@@ -299,22 +310,27 @@ export function MarksForm({
   // A decimal total is rounded up (null if not valid yet).
   const totalRoundedUp = totalError === null ? roundUp(Number(total)) : null
   const breakdownComplete = components.every((c) => errors[c.key] === null)
+  const gradeMissing = askGrade && grade === null
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (status.kind === "sending") return
 
-    // Don't send anything until every field in the current mode is valid.
-    if (mode === "breakdown" && !breakdownComplete) {
+    // Don't send anything until every field in the current mode is valid
+    // (and the grade is picked, when it's asked for). Show every problem at
+    // once.
+    const marksInvalid =
+      mode === "breakdown" ? !breakdownComplete : totalError !== null
+    if (marksInvalid || gradeMissing) {
       setTouched((t) => {
-        const all = { ...t }
-        for (const c of components) all[c.key] = true
+        const all: Record<string, boolean> = { ...t, grade: true }
+        if (mode === "breakdown") {
+          for (const c of components) all[c.key] = true
+        } else {
+          all.total = true
+        }
         return all
       })
-      return
-    }
-    if (mode === "total" && totalError !== null) {
-      setTouched((t) => ({ ...t, total: true }))
       return
     }
 
@@ -368,6 +384,7 @@ export function MarksForm({
           browserId: getBrowserId(),
           mode,
           ...marksToSend,
+          ...(askGrade && { finalGrade: grade }),
           turnstileToken: token,
         }),
       })
@@ -389,6 +406,8 @@ export function MarksForm({
           total,
           savedTotal: result.total,
           percentile: result.percentile,
+          // Without a grade asked for, the server keeps any grade it had.
+          finalGrade: askGrade ? (grade ?? undefined) : saved?.finalGrade,
         })
       } else {
         // The API sends { error: "..." } explaining what went wrong.
@@ -580,6 +599,29 @@ export function MarksForm({
             </div>
           </Field>
         </FieldGroup>
+      )}
+
+      {askGrade && (
+        <Field data-invalid={touched.grade === true && gradeMissing}>
+          <FieldLabel id="marks-form-grade">Grade you got</FieldLabel>
+          <GradeBubbles
+            name="marks-form-grade"
+            labelledBy="marks-form-grade"
+            value={grade}
+            onChange={(picked) => {
+              setGrade(picked)
+              resetStatus()
+            }}
+            invalid={touched.grade === true && gradeMissing}
+          />
+          {touched.grade && gradeMissing ? (
+            <FieldError>Pick the grade you got.</FieldError>
+          ) : (
+            <FieldDescription>
+              Results are out, so the grade is needed too.
+            </FieldDescription>
+          )}
+        </Field>
       )}
 
       {/* Right after a successful save, the next thing to do is share (or
