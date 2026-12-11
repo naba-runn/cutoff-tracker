@@ -141,7 +141,12 @@ export function SubjectPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after mount
     setInitial({ loaded: true, saved: stored })
     setSaved(stored)
-  }, [sem, branch, subject])
+    // Results are out and this browser has no entry yet: open the form, so
+    // the grade question is on the page, not behind a button.
+    if (stored === null && gradeEntryOpen && structure === "theory") {
+      setFormOpen(true)
+    }
+  }, [sem, branch, subject, gradeEntryOpen, structure])
 
   // Grades are for theory subjects only (labs have fixed cutoffs).
   const askGrade = gradeEntryOpen && structure === "theory"
@@ -308,7 +313,11 @@ export function SubjectPanel({
         <Card>
           <CardHeader>
             <CardTitle>
-              {editing ? "Update your marks" : "Add your marks"}
+              {editing
+                ? "Update your marks"
+                : askGrade
+                  ? "Add your marks and grade"
+                  : "Add your marks"}
             </CardTitle>
             {formIntro}
           </CardHeader>
@@ -324,7 +333,11 @@ export function SubjectPanel({
                 className="h-11 w-full text-base"
                 onClick={openForm}
               >
-                {editing ? "Update your marks" : "Add your marks"}
+                {editing
+                  ? "Update your marks"
+                  : askGrade
+                    ? "Add your marks and grade"
+                    : "Add your marks"}
               </Button>
             )}
           </CardContent>
