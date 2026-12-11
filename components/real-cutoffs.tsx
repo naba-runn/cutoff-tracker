@@ -2,7 +2,8 @@
 // (lib/real-cutoffs.ts). Once a subject has at least one, they replace the
 // prediction as the page's headline: one table, one number per grade (no
 // ranges). Real cutoffs in ink, "approx" when the grades leave a 2–3 mark
-// gap; estimated ones (filled in from the grading rule) muted. The marks-based
+// gap; estimated ones (filled in from the grading rule) look the same, with
+// an "(estimated)" tag. The marks-based
 // prediction moves into a folded "What we predicted before results"
 // section underneath.
 // Only shown while SHOW_REAL_CUTOFFS (lib/site-config.ts) is on: the
@@ -143,22 +144,23 @@ function CutoffValue({ cutoff, mine }: { cutoff: RealCutoff; mine: boolean }) {
   if (cutoff.kind === "unknown") {
     return <span className={muted}>Need a few more grades</span>
   }
-  if (cutoff.kind === "real") {
-    return (
-      <>
-        {cutoff.value}
-        {cutoff.approx && (
-          <span className={muted}>
-            {" "}
-            <span className="text-xs font-semibold">(approx)</span>
-          </span>
-        )}
-      </>
-    )
-  }
+  // Real, approx and estimated numbers look the same: only the small tag
+  // after the number says how sure it is.
+  const tag =
+    cutoff.kind === "estimated"
+      ? "estimated"
+      : cutoff.approx
+        ? "approx"
+        : null
   return (
-    <span className={muted}>
-      {cutoff.value} <span className="text-xs font-semibold">(estimated)</span>
-    </span>
+    <>
+      {cutoff.value}
+      {tag && (
+        <span className={muted}>
+          {" "}
+          <span className="text-xs font-semibold">({tag})</span>
+        </span>
+      )}
+    </>
   )
 }
