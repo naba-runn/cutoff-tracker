@@ -17,7 +17,7 @@ export const OPEN_SEMESTERS: number[] = [1, 3, 5, 7]
 // Semesters whose students can add the grade they got (Step 4A).
 // Separate from OPEN_SEMESTERS: results usually come out after the session
 // has moved on. Empty = grade entry closed everywhere.
-export const GRADE_ENTRY_SEMESTERS: number[] = []
+export const GRADE_ENTRY_SEMESTERS: number[] = [5]
 
 // Show the real cutoffs worked out from students' grades (Step 5) on
 // subject pages. Off until the first batch has been checked privately
