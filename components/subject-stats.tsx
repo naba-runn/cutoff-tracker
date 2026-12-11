@@ -106,9 +106,9 @@ function NotEnoughYet({
   const more = moreToUnlock(count, needed)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div>
-        <p className="text-2xl font-extrabold">{more} more to unlock</p>
+        <p className="text-lg font-extrabold">{more} more to unlock</p>
         <p className="text-sm text-pretty text-muted-foreground">
           {count} of {needed} submissions so far. Share this page with your
           class to unlock {unlocks} sooner.

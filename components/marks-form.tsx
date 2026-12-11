@@ -537,7 +537,7 @@ export function MarksForm({
             )
           })}
 
-          <div className="flex items-baseline justify-between gap-3 border-2 border-primary px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
             <span className="text-sm text-muted-foreground">
               Total
               {!nothingEntered && !breakdownComplete && (
@@ -618,7 +618,7 @@ export function MarksForm({
             <FieldError>Pick the grade you got.</FieldError>
           ) : (
             <FieldDescription>
-              Results are out, so the grade is needed too.
+              Needed so cutoffs can come from real grades.
             </FieldDescription>
           )}
         </Field>
