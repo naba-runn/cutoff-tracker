@@ -23,4 +23,4 @@ export const GRADE_ENTRY_SEMESTERS: number[] = [5]
 // subject pages. Off until the first batch has been checked privately
 // (npx tsx --env-file=.env.local scripts/real-cutoffs.ts); once on, every
 // subject with enough grades shows them automatically.
-export const SHOW_REAL_CUTOFFS = false
+export const SHOW_REAL_CUTOFFS = true
