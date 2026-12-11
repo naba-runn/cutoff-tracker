@@ -5,7 +5,7 @@
 // gap; estimated ones (filled in from the grading rule) look the same, with
 // an "(estimated)" tag. The marks-based
 // prediction moves into a folded "What we predicted before results"
-// section underneath.
+// section underneath, dimmed: it is less reliable than anything above it.
 // Only shown while SHOW_REAL_CUTOFFS (lib/site-config.ts) is on: the
 // server leaves `realCutoffs` out of the stats otherwise.
 
@@ -72,14 +72,14 @@ export function RealCutoffsView({
 
       {prediction && (
         <details className="group/before text-sm">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
             What we predicted before results
             <ChevronDown
               aria-hidden="true"
               className="size-4 transition-transform group-open/before:rotate-180"
             />
           </summary>
-          <div className="pt-2">
+          <div className="pt-2 opacity-70">
             <PredictedCutoffs
               prediction={prediction}
               yourTotal={null}
