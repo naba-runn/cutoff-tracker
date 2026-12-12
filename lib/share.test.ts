@@ -1,17 +1,7 @@
 // Tests for lib/share.ts. Run with `npm test`.
 import { describe, expect, it } from "vitest"
 
-import { previewStatsLine, shareMessage } from "@/lib/share"
-
-describe("shareMessage", () => {
-  it("puts the subject and the link in one message", () => {
-    expect(
-      shareMessage("Data Structures", "https://example.com/sem/3/cs/ds")
-    ).toBe(
-      "Help predict the Data Structures cutoff — anonymous, 30 seconds: https://example.com/sem/3/cs/ds"
-    )
-  })
-})
+import { previewStatsLine } from "@/lib/share"
 
 describe("previewStatsLine", () => {
   it("shows progress towards 15 while there aren't enough submissions", () => {

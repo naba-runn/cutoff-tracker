@@ -15,7 +15,6 @@ import { MarksHistogram } from "@/components/marks-histogram"
 import { Bubble, FieldRow } from "@/components/omr"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { RealCutoffsView } from "@/components/real-cutoffs"
-import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
 import type { Grade } from "@/lib/grade-check"
 import type { Structure } from "@/lib/marks"
@@ -29,7 +28,6 @@ export type LoadedStats = { data: StatsResponse } | { error: true } | null
 type SubjectStatsProps = {
   loaded: LoadedStats
   onRetry: () => void // loads the stats again (after an error)
-  subjectName: string // e.g. "Data Structures", for the share message
   structure: Structure // labs unlock class stats; theory also unlocks cutoffs
   yourTotal: number | null // set once this student has submitted
   // False when the page already shows the predicted cutoffs in their own
@@ -45,7 +43,6 @@ type EnoughStats = Extract<StatsResponse, { enough: true }>
 export function SubjectStats({
   loaded,
   onRetry,
-  subjectName,
   structure,
   yourTotal,
   showPrediction,
@@ -77,7 +74,6 @@ export function SubjectStats({
       <NotEnoughYet
         count={stats.count}
         needed={stats.needed}
-        subjectName={subjectName}
         unlocks={structure === "lab" ? "the class stats" : "the cutoffs"}
       />
     )
@@ -94,16 +90,14 @@ export function SubjectStats({
 }
 
 // Before a subject has MIN_SUBMISSIONS entries: how many more it needs, a
-// progress bar, and the share button that gets it there.
+// and a progress bar.
 function NotEnoughYet({
   count,
   needed,
-  subjectName,
   unlocks,
 }: {
   count: number
   needed: number
-  subjectName: string
   unlocks: string // what appears at the end, e.g. "the cutoffs"
 }) {
   const more = moreToUnlock(count, needed)
@@ -136,7 +130,6 @@ function NotEnoughYet({
           />
         ))}
       </div>
-      <ShareButton subjectName={subjectName} />
     </div>
   )
 }

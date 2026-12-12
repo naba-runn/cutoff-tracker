@@ -23,6 +23,7 @@
 // Only used for semesters that are open (OPEN_SEMESTERS in
 // lib/site-config.ts): the page shows <SemesterClosed> for the others.
 
+import { ChevronDown } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { GradeEntry } from "@/components/grade-entry"
@@ -55,7 +56,6 @@ type SubjectPanelProps = {
   sem: number
   branch: string
   subject: string
-  subjectName: string // e.g. "Data Structures"
   structure: Structure // theory (20/30/50) or lab (60/40)
   sessionLabel: string // the current session, e.g. "2026-27 odd semester"
   // The stats as the server loaded them with the page, or null if it
@@ -69,7 +69,6 @@ export function SubjectPanel({
   sem,
   branch,
   subject,
-  subjectName,
   structure,
   sessionLabel,
   initialStats,
@@ -202,7 +201,6 @@ export function SubjectPanel({
       sem={sem}
       branch={branch}
       subject={subject}
-      subjectName={subjectName}
       structure={structure}
       saved={initial.saved}
       onSubmitted={handleSubmitted}
@@ -231,24 +229,42 @@ export function SubjectPanel({
     </CardDescription>
   )
 
-  const statsCard = (
+  const statsView = (
+    <SubjectStats
+      loaded={stats}
+      onRetry={retryStats}
+      structure={structure}
+      yourTotal={yourTotal}
+      // In the cutoffs-first order they have their own card at the top.
+      showPrediction={layout !== "cutoffs-first"}
+      yourGrade={saved?.finalGrade ?? null}
+      resultsOut={askGrade}
+    />
+  )
+
+  // Once there are stats to show, they're folded behind one line, so the
+  // cutoffs are what's on screen. Before that the card shows how many more
+  // entries are needed, so it stays open.
+  const unlocked = stats !== null && "data" in stats && stats.data.enough
+  const statsCard = unlocked ? (
+    <details className="group/stats border-2 border-primary bg-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span className="print-label">
+          Class stats · {stats.data.count} entries
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 text-primary transition-transform group-open/stats:rotate-180"
+        />
+      </summary>
+      <div className="border-t border-border p-4">{statsView}</div>
+    </details>
+  ) : (
     <Card>
       <CardHeader>
         <CardTitle>Class stats</CardTitle>
       </CardHeader>
-      <CardContent>
-        <SubjectStats
-          loaded={stats}
-          onRetry={retryStats}
-          subjectName={subjectName}
-          structure={structure}
-          yourTotal={yourTotal}
-          // In the cutoffs-first order they have their own card at the top.
-          showPrediction={layout !== "cutoffs-first"}
-          yourGrade={saved?.finalGrade ?? null}
-          resultsOut={askGrade}
-        />
-      </CardContent>
+      <CardContent>{statsView}</CardContent>
     </Card>
   )
 
@@ -259,13 +275,9 @@ export function SubjectPanel({
         {gradeEntry}
 
         {/* 1. The answer: your grade (once submitted), the likely cutoffs
-            (fixed ones for labs) with your row marked, and Share. */}
+            (fixed ones for labs) with your row marked. */}
         {structure === "lab" ? (
-          <LabCutoffs
-            yourTotal={yourTotal}
-            yourPercentile={yourPercentile}
-            subjectName={subjectName}
-          />
+          <LabCutoffs yourTotal={yourTotal} yourPercentile={yourPercentile} />
         ) : enoughStats?.realCutoffs &&
           hasRealCutoff(enoughStats.realCutoffs) ? (
           // After results: the real cutoffs are the headline, with the
@@ -281,7 +293,6 @@ export function SubjectPanel({
                 yourGrade={saved?.finalGrade ?? null}
                 yourTotal={yourTotal}
                 yourPercentile={yourPercentile}
-                subjectName={subjectName}
               />
             </CardContent>
           </Card>
@@ -297,7 +308,6 @@ export function SubjectPanel({
                   yourTotal={yourTotal}
                   yourPercentile={yourPercentile}
                   showTitle={false}
-                  subjectName={subjectName}
                   reportedGrade={saved?.finalGrade ?? null}
                   gradesSoFar={
                     askGrade ? (enoughStats.realCutoffs?.graded ?? null) : null
@@ -331,7 +341,7 @@ export function SubjectPanel({
               <div id="marks-form">{form}</div>
             ) : (
               // Outline when editing: a returning student most likely came
-              // to check or share, and Share (above) has the accent colour.
+              // to check the cutoffs, not to type again.
               <Button
                 type="button"
                 variant={editing ? "outline" : "default"}

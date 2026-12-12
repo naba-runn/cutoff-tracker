@@ -2,7 +2,14 @@
 import { describe, expect, it } from "vitest"
 
 import type { SavedSubmission } from "@/lib/saved-submission"
-import { fillSlots, planRow, replacedSubject, sheetTotal } from "@/lib/sheet"
+import {
+  fillSlots,
+  planRow,
+  replacedSubject,
+  rowValues,
+  savedSignature,
+  sheetTotal,
+} from "@/lib/sheet"
 
 const breakdown: SavedSubmission = {
   mode: "breakdown",
@@ -115,5 +122,27 @@ describe("replacedSubject", () => {
   it("has nothing to remove for an unsaved pick", () => {
     expect(replacedSubject(undefined, "ev", "satellite", saved)).toBeUndefined()
     expect(replacedSubject(undefined, null, "satellite", saved)).toBeUndefined()
+  })
+})
+
+describe("rowValues", () => {
+  const edit = { total: "81", grade: null, base: savedSignature(breakdown) }
+
+  it("shows what was typed over the saved entry", () => {
+    expect(rowValues(edit, breakdown).total).toBe("81")
+  })
+
+  it("drops it once the saved entry has changed elsewhere", () => {
+    const newer = { ...breakdown, savedTotal: 75 }
+    expect(rowValues(edit, newer)).toEqual({ total: "75", grade: null })
+  })
+
+  it("drops drafts that don't say what they were typed over", () => {
+    expect(rowValues({ total: "81", grade: "A" }, breakdown).total).toBe("80")
+  })
+
+  it("keeps what was typed for a subject not saved yet", () => {
+    const fresh = { total: "66", grade: null, base: savedSignature(null) }
+    expect(rowValues(fresh, null).total).toBe("66")
   })
 })

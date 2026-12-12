@@ -12,21 +12,17 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { GradeBands } from "@/components/predicted-cutoffs"
-import { ShareButton } from "@/components/share-button"
 import { YourResult } from "@/components/your-result"
 import { LAB_CUTOFFS, gradeBands, labGrade } from "@/lib/prediction"
 
 type LabCutoffsProps = {
   yourTotal: number | null // set once this browser has submitted
   yourPercentile?: number | null // from the student's last submit
-  // Given when this card is the page's main answer: adds a Share button.
-  subjectName?: string
 }
 
 export function LabCutoffs({
   yourTotal,
   yourPercentile = null,
-  subjectName,
 }: LabCutoffsProps) {
   const yourGrade = yourTotal === null ? null : labGrade(yourTotal)
 
@@ -49,10 +45,6 @@ export function LabCutoffs({
           />
         )}
         <GradeBands bands={gradeBands(LAB_CUTOFFS)} yours={yourGrade} />
-
-        {subjectName && (
-          <ShareButton subjectName={subjectName} variant="default" />
-        )}
       </CardContent>
     </Card>
   )

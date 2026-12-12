@@ -1,16 +1,7 @@
-// Words used when a subject page is shared: the message the Share button
-// sends, and the stats line on the link preview image (the picture WhatsApp
-// shows under a link).
+// The stats line on a subject page's link preview image (the picture
+// WhatsApp shows under a link).
 
 import { MIN_SUBMISSIONS } from "@/lib/stats"
-
-// e.g. "Help predict the Data Structures cutoff — anonymous, 30 seconds:
-// https://mit-cutoff-tracker.vercel.app/sem/3/cs/data-structures"
-// The link goes inside the message (not as a separate field) so every app
-// shows it, and WhatsApp builds its preview from it.
-export function shareMessage(subjectName: string, url: string): string {
-  return `Help predict the ${subjectName} cutoff — anonymous, 30 seconds: ${url}`
-}
 
 type PreviewState =
   | { open: false } // the semester isn't taking marks (OPEN_SEMESTERS)

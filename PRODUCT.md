@@ -47,8 +47,8 @@ of hidden.
 - Each session runs the same way: marks open → results out, grades
   open → closed → next session. Which semesters accept marks or grades is
   set in `lib/site-config.ts`; closed semesters show a closed state.
-- Sharing (Web Share API, copy-link fallback) is how a subject's
-  submissions grow.
+- There is no share button (students asked for it to go): a subject's
+  data grows when its link is passed around.
 
 ## Capabilities and Constraints
 
@@ -107,8 +107,8 @@ of hidden.
    submit.
 4. **Thirty seconds on a phone.** A WhatsApp tap to a submitted form or an
    answer, with no detours, on a small screen and a patchy connection.
-5. **Every page should be worth sharing.** Link previews and the share
-   button are how the data grows.
+5. **Every page should be worth sharing.** Link previews carry the
+   subject and its progress; sharing is left to the phone's own menu.
 
 ## Accessibility & Inclusion
 

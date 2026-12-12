@@ -30,7 +30,6 @@ import { Input } from "@/components/ui/input"
 import { useTurnstile } from "@/components/use-turnstile"
 import { getBrowserId } from "@/lib/browser-id"
 import { fetchWithRetry } from "@/lib/fetch-retry"
-import type { Grade } from "@/lib/grade-check"
 import {
   loadSubmission,
   removeSubmission,
@@ -38,7 +37,15 @@ import {
   type SavedSubmission,
 } from "@/lib/saved-submission"
 import { getCurrentSession } from "@/lib/session"
-import { fillSlots, planRow, replacedSubject, sheetTotal } from "@/lib/sheet"
+import {
+  fillSlots,
+  planRow,
+  replacedSubject,
+  rowValues,
+  savedSignature,
+  type RowEdit,
+  type RowValues,
+} from "@/lib/sheet"
 
 export type SheetSubject = {
   slug: string
@@ -49,7 +56,6 @@ export type SheetSubject = {
 export type SheetSlot = { name: string; options: string[] }
 
 // A row is a core subject (id = its slug) or an elective slot (id = its name).
-type Entry = { total: string; grade: Grade | null }
 
 type RowStatus =
   | { kind: "saving" }
@@ -58,13 +64,11 @@ type RowStatus =
 
 // What's kept between visits to this page.
 type Draft = {
-  entries: Record<string, Entry>
+  entries: Record<string, RowEdit> // only what's typed and not saved
   chosen: Record<string, string> // slot name → subject slug
   // slot name → subject whose saved entry is removed at the next save
   replaces?: Record<string, string>
 }
-
-const EMPTY: Entry = { total: "", grade: null }
 
 // Subject, total, grade.
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_4rem_3.5rem] items-center gap-2"
@@ -128,27 +132,9 @@ export function SubjectSheet({
         (slug) => !core.includes(slug) && !leaving.includes(slug)
       )
     )
-    // Saved entries first, then anything typed since on top.
-    const entries: Record<string, Entry> = {}
-    const rows = [
-      ...core.map((slug) => [slug, slug]),
-      ...Object.entries(chosen),
-    ]
-    for (const [id, slug] of rows) {
-      const entry = stored[slug]
-      if (!entry) continue
-      entries[id] = {
-        total: sheetTotal(entry),
-        grade: entry.finalGrade ?? null,
-      }
-    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage can only be read after mount
     setSaved(stored)
-    setDraft({
-      entries: { ...entries, ...kept.entries },
-      chosen,
-      replaces: kept.replaces,
-    })
+    setDraft({ entries: kept.entries, chosen, replaces: kept.replaces })
     setLoaded(true)
     // Read once: the page keys this component by semester and branch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,8 +158,11 @@ export function SubjectSheet({
     })),
   ]
 
+  const valuesFor = (id: string, slug: string | null): RowValues =>
+    rowValues(draft.entries[id], (slug && saved[slug]) || null)
+
   const plans = rows.map(({ id, slug }) => {
-    const entry = draft.entries[id] ?? EMPTY
+    const entry = valuesFor(id, slug)
     if (slug === null) {
       const typed = entry.total.trim() !== "" || entry.grade !== null
       return {
@@ -206,21 +195,20 @@ export function SubjectSheet({
     setSummary(null)
   }
 
-  function change(id: string, part: Partial<Entry>) {
-    setDraft((d) => ({
-      ...d,
-      entries: {
-        ...d.entries,
-        [id]: { ...(d.entries[id] ?? EMPTY), ...part },
-      },
-    }))
+  function change(id: string, slug: string | null, part: Partial<RowValues>) {
+    const edit = {
+      ...valuesFor(id, slug),
+      ...part,
+      base: savedSignature((slug && saved[slug]) || null),
+    }
+    setDraft((d) => ({ ...d, entries: { ...d.entries, [id]: edit } }))
     clearStatus(id)
   }
 
   // Puts a subject in a slot. If this browser saved that subject before, the
-  // row shows what was saved; otherwise what's already typed stays.
+  // row shows what was saved; otherwise what's in the row moves with it.
   function choose(id: string, slug: string) {
-    const entry = saved[slug]
+    const shown = valuesFor(id, draft.chosen[id] ?? null)
     const replaced = replacedSubject(
       draft.replaces?.[id],
       draft.chosen[id] ?? null,
@@ -230,19 +218,12 @@ export function SubjectSheet({
     const replaces = { ...draft.replaces }
     if (replaced) replaces[id] = replaced
     else delete replaces[id]
-    setDraft((d) => ({
-      replaces,
-      chosen: { ...d.chosen, [id]: slug },
-      entries: entry
-        ? {
-            ...d.entries,
-            [id]: {
-              total: sheetTotal(entry),
-              grade: entry.finalGrade ?? null,
-            },
-          }
-        : d.entries,
-    }))
+    setDraft((d) => {
+      const entries = { ...d.entries }
+      if (saved[slug]) delete entries[id]
+      else entries[id] = { ...shown, base: savedSignature(null) }
+      return { replaces, chosen: { ...d.chosen, [id]: slug }, entries }
+    })
     clearStatus(id)
     setOpen(null)
   }
@@ -380,6 +361,12 @@ export function SubjectSheet({
               }
         saveSubmission(sem, branch, slug, next)
         setSaved((s) => ({ ...s, [slug]: next }))
+        // Saved now, so there's nothing left to keep as a draft.
+        setDraft((d) => {
+          const entries = { ...d.entries }
+          delete entries[id]
+          return { ...d, entries }
+        })
         await finish(id)
       } catch (error) {
         console.error("Saving a subject failed:", error)
@@ -418,15 +405,14 @@ export function SubjectSheet({
 
       <ul className="divide-y divide-border border-b border-border">
         {rows.map(({ id, slug, slot }) => {
-          const entry = draft.entries[id] ?? EMPTY
+          const entry = valuesFor(id, slug)
           const state = status[id]
           const subject = slug === null ? null : bySlug.get(slug)
           const name = subject?.name ?? slot!.name
           const before = slug === null ? undefined : saved[slug]
           const isSaved =
             before !== undefined &&
-            entry.total === sheetTotal(before) &&
-            entry.grade === (before.finalGrade ?? null)
+            savedSignature(before) === `${entry.total}|${entry.grade ?? ""}`
           const panel = open?.id === id ? open.panel : null
           const old = draft.replaces?.[id]
           const replacedName = old === undefined ? null : bySlug.get(old)?.name
@@ -502,7 +488,7 @@ export function SubjectSheet({
                   className="h-11 px-1 text-center"
                   value={entry.total}
                   disabled={!loaded || busy}
-                  onChange={(e) => change(id, { total: e.target.value })}
+                  onChange={(e) => change(id, slug, { total: e.target.value })}
                 />
 
                 {askGrade && (
@@ -533,7 +519,7 @@ export function SubjectSheet({
                     name={gradeLabelId}
                     labelledBy={gradeLabelId}
                     value={entry.grade}
-                    onChange={(grade) => change(id, { grade })}
+                    onChange={(grade) => change(id, slug, { grade })}
                     onTap={() => setOpen(null)}
                   />
                 </div>

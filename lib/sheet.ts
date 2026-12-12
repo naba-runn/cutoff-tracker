@@ -108,3 +108,28 @@ export function replacedSubject(
     waiting ?? (current !== null && isSaved(current) ? current : undefined)
   return old === next ? undefined : old
 }
+
+// What a row holds: the total as typed and the grade.
+export type RowValues = { total: string; grade: Grade | null }
+
+// Something typed but not saved yet, kept between visits. `base` records
+// what was saved when it was typed.
+export type RowEdit = RowValues & { base?: string }
+
+// A saved entry in one string, to notice when it has changed.
+export function savedSignature(saved: SavedSubmission | null): string {
+  return saved === null ? "" : `${sheetTotal(saved)}|${saved.finalGrade ?? ""}`
+}
+
+// What a row shows: what was typed, unless the saved entry has changed since
+// (on the subject's own page, say). Then the saved one wins, so saving the
+// table can never put an old number back.
+export function rowValues(
+  edit: RowEdit | undefined,
+  saved: SavedSubmission | null
+): RowValues {
+  if (edit && edit.base === savedSignature(saved)) {
+    return { total: edit.total, grade: edit.grade }
+  }
+  return { total: sheetTotal(saved), grade: saved?.finalGrade ?? null }
+}

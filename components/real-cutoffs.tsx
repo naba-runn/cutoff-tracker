@@ -12,7 +12,6 @@
 import { ChevronDown } from "lucide-react"
 
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
-import { ShareButton } from "@/components/share-button"
 import { YourResult } from "@/components/your-result"
 import type { Grade } from "@/lib/grade-check"
 import type { Prediction } from "@/lib/prediction"
@@ -24,14 +23,12 @@ export function RealCutoffsView({
   yourGrade,
   yourTotal,
   yourPercentile = null,
-  subjectName,
 }: {
   real: RealCutoffs
   prediction: Prediction | null // the marks-based one, for comparison
   yourGrade: Grade | null // the grade this browser added, if any
   yourTotal: number | null
   yourPercentile?: number | null
-  subjectName?: string // given when this is the page's main answer
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -64,10 +61,6 @@ export function RealCutoffsView({
         <span className="font-bold">Estimated:</span> worked out from the other
         grades.
       </p>
-
-      {subjectName && (
-        <ShareButton subjectName={subjectName} />
-      )}
 
       {prediction && (
         <details className="group/before text-sm">
@@ -146,11 +139,7 @@ function CutoffValue({ cutoff, mine }: { cutoff: RealCutoff; mine: boolean }) {
   // Real, approx and estimated numbers look the same: only the small tag
   // after the number says how sure it is.
   const tag =
-    cutoff.kind === "estimated"
-      ? "estimated"
-      : cutoff.approx
-        ? "approx"
-        : null
+    cutoff.kind === "estimated" ? "estimated" : cutoff.approx ? "approx" : null
   return (
     <>
       {cutoff.value}
