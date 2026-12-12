@@ -113,8 +113,7 @@ function NotEnoughYet({
       <div>
         <p className="text-lg font-extrabold">{more} more to unlock</p>
         <p className="text-sm text-pretty text-muted-foreground">
-          {count} of {needed} submissions so far. Share this page with your
-          class to unlock {unlocks} sooner.
+          {count} of {needed} so far. Unlocks {unlocks}.
         </p>
       </div>
       {/* One bubble per submission needed, filled in as the class adds
@@ -267,10 +266,6 @@ function StatsView({
           </div>
         </div>
       </details>
-
-      <p className="text-sm text-muted-foreground">
-        Based on {stats.count} self-reported submissions; may lean high.
-      </p>
     </div>
   )
 }
