@@ -28,6 +28,7 @@ import { useEffect, useState } from "react"
 import { GradeEntry } from "@/components/grade-entry"
 import { LabCutoffs } from "@/components/lab-cutoffs"
 import { MarksForm } from "@/components/marks-form"
+import { NextSubject } from "@/components/next-subject"
 import { PredictedCutoffs } from "@/components/predicted-cutoffs"
 import { RealCutoffsView } from "@/components/real-cutoffs"
 import { SubjectStats, type LoadedStats } from "@/components/subject-stats"
@@ -63,6 +64,8 @@ type SubjectPanelProps = {
   initialStats: StatsResponse | null
   // Results are out for this semester (GRADE_ENTRY_SEMESTERS).
   gradeEntryOpen: boolean
+  // The branch's core subjects, for the "Next subject" link after saving.
+  coreSubjects: { slug: string; name: string }[]
 }
 
 export function SubjectPanel({
@@ -74,6 +77,7 @@ export function SubjectPanel({
   sessionLabel,
   initialStats,
   gradeEntryOpen,
+  coreSubjects,
 }: SubjectPanelProps) {
   // Bumped after every submit (and on "Try again"), which fetches the stats
   // again. Starts at 1, so it fetches once straight away, only when the
@@ -148,6 +152,16 @@ export function SubjectPanel({
     }
   }, [sem, branch, subject, gradeEntryOpen, structure])
 
+  // Arriving from "Next subject" (…#add): go straight to the form.
+  useEffect(() => {
+    if (window.location.hash !== "#add") return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash can only be read after mount
+    setFormOpen(true)
+    requestAnimationFrame(() => {
+      document.getElementById("add")?.scrollIntoView({ block: "start" })
+    })
+  }, [])
+
   // Grades are for theory subjects only (labs have fixed cutoffs).
   const askGrade = gradeEntryOpen && structure === "theory"
 
@@ -194,6 +208,15 @@ export function SubjectPanel({
     )
   }
 
+  const nextLink = (
+    <NextSubject
+      sem={sem}
+      branch={branch}
+      current={subject}
+      subjects={coreSubjects}
+    />
+  )
+
   // The marks form. `key` makes React rebuild it once the saved entry has
   // been read, so it starts with those values filled in.
   const form = (
@@ -208,6 +231,7 @@ export function SubjectPanel({
       onSubmitted={handleSubmitted}
       describeGrade={describeGrade}
       askGrade={askGrade}
+      afterSave={nextLink}
     />
   )
 
@@ -223,12 +247,12 @@ export function SubjectPanel({
         subject={subject}
         saved={initial.saved}
         onSaved={handleGradeSaved}
+        afterSave={nextLink}
       />
     )
   const formIntro = (
     <CardDescription>
-      Marks for {sessionLabel}. Anonymous. Only totals across all students are
-      ever shown.
+      {sessionLabel}. Anonymous: only class totals are shown.
     </CardDescription>
   )
 
@@ -316,7 +340,7 @@ export function SubjectPanel({
         {statsCard}
 
         {/* 3. The form, folded away until asked for. */}
-        <Card>
+        <Card id="add" className="scroll-mt-4">
           <CardHeader>
             <CardTitle>
               {editing
@@ -357,7 +381,7 @@ export function SubjectPanel({
     <>
       {gradeEntry}
 
-      <Card>
+      <Card id="add" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Add your marks</CardTitle>
           {formIntro}

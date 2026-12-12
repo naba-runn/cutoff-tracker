@@ -263,6 +263,14 @@ function SubjectStep({
           look around.
         </p>
       )}
+      {isSemesterOpen(sem) && (
+        <Link
+          href={`/sem/${sem}/${branch.slug}/all`}
+          className="flex min-h-12 items-center justify-center border-b border-border bg-primary px-3 font-semibold text-primary-foreground"
+        >
+          Enter all subjects on one page
+        </Link>
+      )}
       <SubjectList sem={sem} branch={branch} />
     </Step>
   )

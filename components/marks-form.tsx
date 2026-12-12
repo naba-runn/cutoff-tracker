@@ -20,18 +20,10 @@
 // If `saved` is given (this browser submitted before), the form starts filled
 // in with those marks and the button says "Update".
 //
-// Bot check: Cloudflare Turnstile runs invisibly in the background when the
-// form appears and hands us a token. The token is sent with the marks and
-// checked by the server (lib/turnstile.ts). Each token works only once, so
-// after every submit we ask Turnstile for a fresh one.
-//
-// We start the widget from a useEffect that waits for Cloudflare's script,
-// not from <Script onReady>: onReady can be skipped when the script finished
-// loading before React hydrated the page, and then nothing would ever render.
+// Bot check: see components/use-turnstile.tsx.
 
 import { Check } from "lucide-react"
-import Script from "next/script"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 
 import { GradeBubbles } from "@/components/grade-bubbles"
 import { ShareButton } from "@/components/share-button"
@@ -61,63 +53,7 @@ import { Bubble } from "@/components/omr"
 import { fetchWithRetry } from "@/lib/fetch-retry"
 import type { SavedSubmission } from "@/lib/saved-submission"
 import { MIN_SUBMISSIONS } from "@/lib/stats"
-import {
-  TURNSTILE_POLL_MS,
-  TURNSTILE_TIMEOUT_MS,
-  missingTokenMessage,
-  turnstileProblem,
-} from "@/lib/turnstile-status"
-
-// The parts of Cloudflare's Turnstile script (loaded below with <Script>)
-// that we use. The script puts them on `window.turnstile`.
-// Docs: https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
-type Turnstile = {
-  // Starts a check inside `container`; returns an ID for the widget.
-  render: (
-    container: HTMLElement,
-    options: {
-      sitekey: string
-      callback: (token: string) => void // got a token
-      "expired-callback": () => void // token too old (it auto-refreshes)
-      // The check failed. Returning true tells Turnstile we handled it, so it
-      // doesn't throw the error as well.
-      "error-callback": (errorCode: string) => boolean
-    }
-  ) => string | undefined
-  reset: (widgetId: string) => void // throw away the token, get a new one
-  remove: (widgetId: string) => void // remove the widget completely
-}
-
-declare global {
-  interface Window {
-    turnstile?: Turnstile
-  }
-}
-
-// How long Submit waits for a bot-check token before giving up.
-const TOKEN_WAIT_MS = 8000
-
-// Resolves with the token as soon as `ref` has one, or null after `ms`.
-function waitForToken(
-  ref: { current: string | null },
-  ms: number
-): Promise<string | null> {
-  return new Promise((resolve) => {
-    const started = Date.now()
-    const timer = setInterval(() => {
-      if (ref.current !== null || Date.now() - started >= ms) {
-        clearInterval(timer)
-        resolve(ref.current)
-      }
-    }, 200)
-  })
-}
-
-const TURNSTILE_SCRIPT =
-  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-
-// Public on purpose: the widget needs it (see .env.example).
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+import { useTurnstile } from "@/components/use-turnstile"
 
 // The Breakdown / Total only switch. The chosen option is filled in with the
 // primary colour (like the Submit button), so it's obvious which mode is on,
@@ -166,6 +102,8 @@ type MarksFormProps = {
   // Results are out (GRADE_ENTRY_SEMESTERS) and this is a theory subject:
   // the grade is asked for, and required, with the marks.
   askGrade: boolean
+  // Shown under the success message, e.g. the "Next subject" link.
+  afterSave?: React.ReactNode
 }
 
 export function MarksForm({
@@ -178,6 +116,7 @@ export function MarksForm({
   onSubmitted,
   describeGrade,
   askGrade,
+  afterSave,
 }: MarksFormProps) {
   // The boxes to show in breakdown mode, e.g. Internal /60 and End-sem /40.
   const components = MARK_STRUCTURES[structure]
@@ -201,89 +140,7 @@ export function MarksForm({
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [status, setStatus] = useState<Status>({ kind: "idle" })
 
-  // Turnstile: the invisible widget lives in this <div>. `turnstileToken`
-  // is null until the check has finished (usually about a second).
-  const turnstileContainer = useRef<HTMLDivElement>(null)
-  const turnstileWidgetId = useRef<string | null>(null)
-  const turnstileTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
-  // The same token, readable inside handleSubmit while it waits for one
-  // (state read there would be stuck at its value when Submit was pressed).
-  const turnstileTokenRef = useRef<string | null>(null)
-  useEffect(() => {
-    turnstileTokenRef.current = turnstileToken
-  }, [turnstileToken])
-  const [turnstileError, setTurnstileError] = useState<string | null>(null)
-  const [turnstileTimedOut, setTurnstileTimedOut] = useState(false)
-
-  const turnstileState = {
-    hasToken: turnstileToken !== null,
-    errorCode: turnstileError,
-    timedOut: turnstileTimedOut,
-  }
-
-  // Start the bot check once Cloudflare's script is ready, and remove the
-  // widget when the form goes away.
-  useEffect(() => {
-    if (!TURNSTILE_SITE_KEY) {
-      console.error(
-        "Missing NEXT_PUBLIC_TURNSTILE_SITE_KEY (see .env.example)."
-      )
-      return
-    }
-    const sitekey = TURNSTILE_SITE_KEY
-
-    // Renders the widget if the script has loaded. Returns true when there's
-    // nothing left to wait for (rendered now, or already rendered).
-    function tryRender(): boolean {
-      if (turnstileWidgetId.current) return true
-      const container = turnstileContainer.current
-      if (!window.turnstile || !container) return false
-      turnstileWidgetId.current =
-        window.turnstile.render(container, {
-          sitekey,
-          callback: (token) => {
-            setTurnstileToken(token)
-            setTurnstileError(null)
-            setTurnstileTimedOut(false)
-            if (turnstileTimer.current) clearTimeout(turnstileTimer.current)
-          },
-          "expired-callback": () => setTurnstileToken(null),
-          "error-callback": (errorCode) => {
-            console.warn("Turnstile error:", errorCode)
-            setTurnstileToken(null)
-            setTurnstileError(errorCode)
-            return true
-          },
-        }) ?? null
-      return true
-    }
-
-    // The script may already be there (e.g. it loaded before hydration), so
-    // check right away; otherwise keep checking every TURNSTILE_POLL_MS.
-    let poll: ReturnType<typeof setInterval> | null = null
-    if (!tryRender()) {
-      poll = setInterval(() => {
-        if (tryRender() && poll) clearInterval(poll)
-      }, TURNSTILE_POLL_MS)
-    }
-
-    // No token after TURNSTILE_TIMEOUT_MS: tell the student (usually an ad
-    // blocker stopped Cloudflare's script).
-    turnstileTimer.current = setTimeout(() => {
-      if (poll) clearInterval(poll)
-      setTurnstileTimedOut(true)
-    }, TURNSTILE_TIMEOUT_MS)
-
-    return () => {
-      if (poll) clearInterval(poll)
-      if (turnstileTimer.current) clearTimeout(turnstileTimer.current)
-      if (turnstileWidgetId.current) {
-        window.turnstile?.remove(turnstileWidgetId.current)
-        turnstileWidgetId.current = null
-      }
-    }
-  }, [])
+  const turnstile = useTurnstile()
 
   // Clears the success/error message once the student changes something.
   function resetStatus() {
@@ -347,26 +204,9 @@ export function MarksForm({
 
     setStatus({ kind: "sending" })
 
-    // No bot-check token yet: still running (slow phone), or it failed
-    // (a network hiccup, sometimes an ad blocker). Give it another go and
-    // wait a few seconds before telling the student anything.
-    let token = turnstileToken
+    const token = await turnstile.getToken()
     if (token === null) {
-      if (
-        (turnstileError !== null || turnstileTimedOut) &&
-        turnstileWidgetId.current
-      ) {
-        setTurnstileError(null)
-        setTurnstileTimedOut(false)
-        window.turnstile?.reset(turnstileWidgetId.current)
-      }
-      token = await waitForToken(turnstileTokenRef, TOKEN_WAIT_MS)
-    }
-    if (token === null) {
-      setStatus({
-        kind: "error",
-        message: missingTokenMessage({ ...turnstileState, timedOut: true }),
-      })
+      setStatus({ kind: "error", message: turnstile.missingMessage })
       return
     }
 
@@ -435,18 +275,13 @@ export function MarksForm({
       })
     } finally {
       // The token has been used up either way: get a fresh one for next time.
-      setTurnstileToken(null)
-      if (turnstileWidgetId.current) {
-        window.turnstile?.reset(turnstileWidgetId.current)
-      }
+      turnstile.renewToken()
     }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
-      {/* Cloudflare's bot check. In "Invisible" mode it draws nothing here. */}
-      <Script src={TURNSTILE_SCRIPT} />
-      <div ref={turnstileContainer} />
+      {turnstile.widget}
       {/* For returning visitors only (the form opened with their saved
           entry), not straight after a first submit: then it read like a
           warning at the moment of thanks. */}
@@ -662,12 +497,13 @@ export function MarksForm({
               </>
             )}
           </p>
+          {afterSave}
           <ShareButton subjectName={subjectName} />
         </div>
       )}
-      {status.kind !== "error" && turnstileProblem(turnstileState) && (
+      {status.kind !== "error" && turnstile.problem && (
         <p role="alert" className="text-center text-sm text-destructive">
-          {turnstileProblem(turnstileState)}
+          {turnstile.problem}
         </p>
       )}
       {status.kind === "error" && (

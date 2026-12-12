@@ -42,12 +42,14 @@ export function GradeEntry({
   subject,
   saved,
   onSaved,
+  afterSave,
 }: {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "machine-learning"
   saved: SavedSubmission // this browser's entry for the subject
   onSaved: (saved: SavedSubmission) => void // remember the new grade
+  afterSave?: React.ReactNode // e.g. the "Next subject" link
 }) {
   const total = saved.savedTotal
   const [grade, setGrade] = useState<Grade | null>(saved.finalGrade ?? null)
@@ -166,6 +168,7 @@ export function GradeEntry({
               Real cutoffs will show on this page once enough grades are in.
             </p>
           )}
+          {isSaved && afterSave}
           {status.kind === "error" && (
             <p role="alert" className="text-center text-sm text-destructive">
               {status.message}
