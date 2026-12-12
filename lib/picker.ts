@@ -171,3 +171,14 @@ export function firstYearHref(
   const branch = stream ? findBranch(sem, `${stream}-${cycle}`) : null
   return branch ? pickerHref(sem, branch) : pickerHref(sem, null, { cycle })
 }
+
+// The semesters worth offering on the home page: those taking marks or
+// grades right now (lib/site-config.ts), so closed ones don't get in the way.
+// If nothing is open (between sessions), all of them, to look around.
+export function pickerSemesters(
+  semesters: number[],
+  isOpen: (sem: number) => boolean
+): number[] {
+  const open = semesters.filter(isOpen)
+  return open.length > 0 ? open : semesters
+}

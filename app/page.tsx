@@ -29,10 +29,11 @@ import {
   isFirstYear,
   parsePickerParams,
   pickerHref,
+  pickerSemesters,
   resolvePick,
   splitFirstYearBranch,
 } from "@/lib/picker"
-import { isSemesterOpen } from "@/lib/session"
+import { isGradeEntryOpen, isSemesterOpen } from "@/lib/session"
 import { type Branch, SEMESTERS, getBranches } from "@/lib/subjects"
 
 // The tab title (and link-preview title) follows the URL, e.g.
@@ -120,14 +121,17 @@ function SemesterStep({
       {newestStep === "semesters" && <PickerScroll step={newestStep} />}
       {/* One row of numbered bubbles, like the digit rows on an answer
           sheet. The chosen one is filled in. */}
-      <div className="grid grid-cols-8 gap-1">
-        {SEMESTERS.map((sem) => (
+      <div className="grid grid-cols-4 gap-1">
+        {pickerSemesters(
+          SEMESTERS,
+          (sem) => isSemesterOpen(sem) || isGradeEntryOpen(sem)
+        ).map((sem) => (
           <Link
             key={sem}
             href={pickerHref(sem)}
             scroll={false}
             aria-current={sem === selected ? "true" : undefined}
-            className="flex min-h-14 items-center justify-center hover:bg-secondary"
+            className="flex min-h-12 items-center justify-center hover:bg-secondary"
           >
             <span className="sr-only">Semester {sem}</span>
             <Bubble

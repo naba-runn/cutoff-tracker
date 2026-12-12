@@ -34,9 +34,9 @@ const RULE_SOURCE_URL = "https://www.desmos.com/calculator/lpjvq1sdv4"
 const MOSTLY_CAPPED_FROM = 3
 
 const CONFIDENCE_TEXT: Record<Confidence, string> = {
-  low: `Low confidence: fewer than ${MEDIUM_CONFIDENCE_FROM} submissions`,
-  medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} submissions`,
-  high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ submissions`,
+  low: `Low confidence: under ${MEDIUM_CONFIDENCE_FROM} entries`,
+  medium: `Medium confidence: ${MEDIUM_CONFIDENCE_FROM}–${HIGH_CONFIDENCE_FROM - 1} entries`,
+  high: `High confidence: ${HIGH_CONFIDENCE_FROM}+ entries`,
 }
 
 type PredictedCutoffsProps = {
@@ -93,38 +93,15 @@ export function PredictedCutoffs({
         </p>
       </div>
 
-      {cappedCount(prediction.cutoffs) >= MOSTLY_CAPPED_FROM && (
-        <p className="border-2 border-dashed border-primary px-3 py-2 text-sm text-pretty">
-          Most cutoffs here are at their maximum. That usually means scores here
-          run high, or mostly high scorers have submitted so far. Real cutoffs
-          may be lower.
-        </p>
-      )}
-
       <GradeBands bands={gradeBands(prediction.cutoffs)} yours={likelyGrade} />
 
       {/* The bias note sits right under the table, readable, not small print. */}
       <p className="bg-secondary px-3 py-2 text-sm text-pretty">
-        <span className="font-bold">Unofficial estimate</span> from
-        self-reported marks. People who did well submit more often, so these
-        cutoffs may be higher than the real ones.
+        <span className="font-bold">Unofficial estimate.</span> High scorers
+        submit more, so real cutoffs may be lower.
       </p>
 
-      {subjectName && (
-        <ShareButton subjectName={subjectName} variant="default" />
-      )}
-      <p className="text-sm text-muted-foreground">
-        Grading rule from a{" "}
-        <a
-          href={RULE_SOURCE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2"
-        >
-          Desmos graph by u/Super382946
-        </a>
-        .
-      </p>
+      {subjectName && <ShareButton subjectName={subjectName} />}
 
       <details className="group/how text-sm text-muted-foreground">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
@@ -135,6 +112,12 @@ export function PredictedCutoffs({
           />
         </summary>
         <div className="flex max-w-[65ch] flex-col gap-2 text-pretty">
+          {cappedCount(prediction.cutoffs) >= MOSTLY_CAPPED_FROM && (
+            <p className="text-foreground">
+              Most cutoffs here are at their maximum: scores run high, or mostly
+              high scorers have submitted so far.
+            </p>
+          )}
           <p>
             Each grade&apos;s cutoff follows the class average and spread:
             cutoff = average + k × spread, kept between a minimum and a maximum
@@ -153,7 +136,16 @@ export function PredictedCutoffs({
           <p>
             The formula&apos;s multipliers come from MIT&apos;s former ADA at
             orientation. The upper limits (A+ 90 … E 50) come from students, not
-            an official document.
+            an official document. Grading rule from a{" "}
+            <a
+              href={RULE_SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              Desmos graph by u/Super382946
+            </a>
+            .
           </p>
         </div>
       </details>
@@ -166,17 +158,9 @@ export function PredictedCutoffs({
 function StillPredicted({ gradesSoFar }: { gradesSoFar: number }) {
   return (
     <div className="border-2 border-primary px-3 py-2 text-sm text-pretty">
-      <p className="font-bold">
-        These are predictions from marks, not real cutoffs
-      </p>
+      <p className="font-bold">Predicted from marks, not real cutoffs</p>
       <p>
-        Real cutoffs, worked out from students&apos; actual grades, will replace
-        this table once enough grades come in.{" "}
-        {gradesSoFar === 0
-          ? "No grades added yet."
-          : gradesSoFar === 1
-            ? "1 grade added so far."
-            : `${gradesSoFar} grades added so far.`}
+        Real ones replace this once enough grades are in ({gradesSoFar} so far).
       </p>
     </div>
   )

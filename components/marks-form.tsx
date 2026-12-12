@@ -3,6 +3,7 @@
 // The form where a student enters their marks for one subject.
 //
 // Two ways to enter marks (switch with one tap on the toggle at the top):
+// "Total only" is the default: most students remember their total.
 //   - "breakdown": the subject's components, which depend on its structure:
 //       theory: internal (/20) + mid-sem (/30) + end-sem (/50)
 //       lab:    internal (/60) + end-sem (/40), no separate mid-sem
@@ -181,7 +182,7 @@ export function MarksForm({
   // The boxes to show in breakdown mode, e.g. Internal /60 and End-sem /40.
   const components = MARK_STRUCTURES[structure]
 
-  const [mode, setMode] = useState<Mode>(saved?.mode ?? "breakdown")
+  const [mode, setMode] = useState<Mode>(saved?.mode ?? "total")
 
   // Values are kept as the raw text the student typed, and each mode keeps its
   // own values, so switching modes back and forth doesn't lose anything.
@@ -451,7 +452,7 @@ export function MarksForm({
           warning at the moment of thanks. */}
       {saved !== null && (
         <p className="border-2 border-primary bg-secondary px-4 py-3 text-sm">
-          You&apos;ve already submitted — editing replaces your entry.
+          Editing replaces your earlier entry.
         </p>
       )}
 
@@ -471,21 +472,24 @@ export function MarksForm({
         aria-label="How do you want to enter marks?"
         className="w-full"
       >
-        <ToggleGroupItem value="breakdown" className={TOGGLE_ITEM}>
-          <Bubble
-            fill={mode === "breakdown" ? "you" : "empty"}
-            stroke={mode === "breakdown"}
-            className="h-5 w-8"
-          />
-          Breakdown
-        </ToggleGroupItem>
-        <ToggleGroupItem value="total" className={`${TOGGLE_ITEM} border-l-0`}>
+        <ToggleGroupItem value="total" className={TOGGLE_ITEM}>
           <Bubble
             fill={mode === "total" ? "you" : "empty"}
             stroke={mode === "total"}
             className="h-5 w-8"
           />
           Total only
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="breakdown"
+          className={`${TOGGLE_ITEM} border-l-0`}
+        >
+          <Bubble
+            fill={mode === "breakdown" ? "you" : "empty"}
+            stroke={mode === "breakdown"}
+            className="h-5 w-8"
+          />
+          Breakdown
         </ToggleGroupItem>
       </ToggleGroup>
 
@@ -586,13 +590,9 @@ export function MarksForm({
               onBlur={() => setTouched({ ...touched, total: true })}
               aria-invalid={touched.total === true && totalError !== null}
             />
-            <FieldDescription>
-              Enter a whole number, since that&apos;s what counts. A decimal is
-              rounded up
-              {totalRoundedUp !== null && totalRoundedUp !== Number(total)
-                ? `, so this counts as ${totalRoundedUp}.`
-                : " (e.g. 80.2 → 81)."}
-            </FieldDescription>
+            {totalRoundedUp !== null && totalRoundedUp !== Number(total) && (
+              <FieldDescription>Counts as {totalRoundedUp}.</FieldDescription>
+            )}
             {/* Space kept free for the error, as in breakdown mode. */}
             <div className="min-h-5">
               {touched.total && totalError && (
@@ -616,12 +616,8 @@ export function MarksForm({
             }}
             invalid={touched.grade === true && gradeMissing}
           />
-          {touched.grade && gradeMissing ? (
+          {touched.grade && gradeMissing && (
             <FieldError>Pick the grade you got.</FieldError>
-          ) : (
-            <FieldDescription>
-              Needed so cutoffs can come from real grades.
-            </FieldDescription>
           )}
         </Field>
       )}
@@ -644,66 +640,31 @@ export function MarksForm({
             : "Submit anonymously"}
       </Button>
 
-      {status.kind === "success" &&
-        (status.count !== null && status.count < MIN_SUBMISSIONS ? (
-          // Not enough submissions for stats yet: this is the moment the
-          // student most wants them, so ask them to share right here.
-          <div
-            role="status"
-            className="flex flex-col gap-3 border-2 border-primary bg-secondary px-4 py-3 text-center text-sm"
-          >
-            <p>
-              <strong>
-                <Check
-                  aria-hidden="true"
-                  className="mr-1 inline size-4 align-[-0.125em]"
-                />
-                {status.wasUpdate ? "Updated" : "Saved"} · {status.count} of{" "}
-                {MIN_SUBMISSIONS}
-              </strong>
-              <br />
-              Share to unlock the{" "}
-              {structure === "lab" ? "class stats" : "cutoffs"}
-              {askGrade && (
-                <>
-                  <br />
-                  Real cutoffs will show on this page once enough grades are in.
-                </>
-              )}
-            </p>
-            <ShareButton subjectName={subjectName} variant="default" />
-          </div>
-        ) : (
-          // Stats are unlocked: say what the total means, and offer to share.
-          <div
-            role="status"
-            className="flex flex-col gap-3 border-2 border-primary bg-secondary px-4 py-3 text-center text-sm"
-          >
-            <p>
-              <strong>
-                <Check
-                  aria-hidden="true"
-                  className="mr-1 inline size-4 align-[-0.125em]"
-                />
-                {status.wasUpdate ? "Updated" : "Saved"} · {status.total} / 100
-                {status.grade && <> → {status.grade}</>}
-              </strong>
-              {status.wasUpdate && (
-                <>
-                  <br />
-                  Your earlier entry was replaced.
-                </>
-              )}
-              {askGrade && (
-                <>
-                  <br />
-                  Real cutoffs will show on this page once enough grades are in.
-                </>
-              )}
-            </p>
-            <ShareButton subjectName={subjectName} variant="default" />
-          </div>
-        ))}
+      {status.kind === "success" && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 border-2 border-primary bg-secondary p-3 text-center text-sm"
+        >
+          <p>
+            <strong>
+              <Check
+                aria-hidden="true"
+                className="mr-1 inline size-4 align-[-0.125em]"
+              />
+              {status.wasUpdate ? "Updated" : "Saved"} · {status.total} / 100
+              {status.grade && <> → {status.grade}</>}
+            </strong>
+            {status.count !== null && status.count < MIN_SUBMISSIONS && (
+              <>
+                <br />
+                {status.count} of {MIN_SUBMISSIONS} needed for{" "}
+                {structure === "lab" ? "class stats" : "cutoffs"}
+              </>
+            )}
+          </p>
+          <ShareButton subjectName={subjectName} />
+        </div>
+      )}
       {status.kind !== "error" && turnstileProblem(turnstileState) && (
         <p role="alert" className="text-center text-sm text-destructive">
           {turnstileProblem(turnstileState)}
