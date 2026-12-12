@@ -60,14 +60,13 @@ export function RealCutoffsView({
       </div>
 
       <p className="bg-secondary px-3 py-2 text-sm text-pretty">
-        <span className="font-bold">Approx:</span> the grades so far leave a gap
-        of a mark or two, so the real cutoff may be slightly lower.{" "}
-        <span className="font-bold">Estimated:</span> filled in from the grading
-        rule, fitted to the reported grades.
+        <span className="font-bold">Approx:</span> may be a mark or two lower.{" "}
+        <span className="font-bold">Estimated:</span> worked out from the other
+        grades.
       </p>
 
       {subjectName && (
-        <ShareButton subjectName={subjectName} variant="default" />
+        <ShareButton subjectName={subjectName} />
       )}
 
       {prediction && (

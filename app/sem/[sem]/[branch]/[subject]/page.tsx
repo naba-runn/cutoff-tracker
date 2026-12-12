@@ -6,6 +6,7 @@ import { GradeEntryWhenMarksClosed } from "@/components/grade-entry"
 import { SemesterClosed } from "@/components/semester-closed"
 import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectPanel } from "@/components/subject-panel"
+import { SubjectSwitcher } from "@/components/subject-switcher"
 import {
   SEMESTERS,
   findBranch,
@@ -143,6 +144,12 @@ export default async function SubjectPage(
         </div>
       </div>
 
+      <SubjectSwitcher
+        sem={sem}
+        branch={branch}
+        showSheet={isSemesterOpen(sem)}
+      />
+
       {/* Only semesters in OPEN_SEMESTERS (lib/site-config.ts) take marks. */}
       {isSemesterOpen(sem) ? (
         <SubjectPanel
@@ -154,6 +161,10 @@ export default async function SubjectPage(
           structure={structureFor(subject.name)}
           sessionLabel={sessionLabel(getCurrentSession())}
           gradeEntryOpen={isGradeEntryOpen(sem)}
+          coreSubjects={getCoreSubjects(sem, branch).map(({ slug, name }) => ({
+            slug,
+            name,
+          }))}
         />
       ) : (
         <>
