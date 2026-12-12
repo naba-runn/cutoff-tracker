@@ -227,8 +227,7 @@ export function SubjectPanel({
     )
   const formIntro = (
     <CardDescription>
-      Marks for {sessionLabel}. Anonymous. Only totals across all students are
-      ever shown.
+      {sessionLabel}. Anonymous: only class totals are shown.
     </CardDescription>
   )
 

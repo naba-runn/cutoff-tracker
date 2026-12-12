@@ -130,8 +130,7 @@ export default async function SubjectPage(
               didn't submit. */}
           {sharedWith.length > 1 && (
             <p className="text-sm text-pretty text-muted-foreground">
-              Shared by {listText(sharedWith)}: stats and cutoffs include all{" "}
-              {sharedWith.length} branches.
+              Includes {listText(sharedWith)}.
             </p>
           )}
           {subject.unofficial && (
