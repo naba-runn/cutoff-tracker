@@ -107,8 +107,7 @@ export function GradeEntry({
       <CardHeader>
         <CardTitle>Results out? Add your grade</CardTitle>
         <CardDescription>
-          For your total of {total}. Grades reveal the real cutoffs, this year
-          and next. Anonymous, like your marks.
+          For your total of {total}. Grades reveal the real cutoffs.
         </CardDescription>
       </CardHeader>
       <CardContent>
