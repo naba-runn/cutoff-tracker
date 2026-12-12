@@ -1,17 +1,24 @@
 "use client"
 
-// Every subject on one page: a row each with the total (and the grade, after
-// results), and one Save button.
+// Every subject in one table: a row each with the total (and the grade, after
+// results), and one Save button. This is the subject step of the home page
+// (app/page.tsx) for semesters that take marks. Tapping a subject's name
+// opens its cutoffs.
+//
+// Electives: a flexible core is one choice, so it gets its own row with a
+// dropdown. Program electives and minors are several, added one at a time.
+// Every elective row says which slot it is.
 //
 // Each changed row is sent to POST /api/submit on its own, one after the
 // other, exactly as the single-subject form would (the same checks, and a
 // fresh bot-check token each time). What to send for a row is decided by
 // planRow (lib/sheet.ts). Rows this browser saved before start filled in.
 
-import { Check, ChevronDown } from "lucide-react"
+import { Check, ChevronRight, X } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
+import { OptionPicker } from "@/components/option-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useTurnstile } from "@/components/use-turnstile"
@@ -23,12 +30,22 @@ import {
   saveSubmission,
   type SavedSubmission,
 } from "@/lib/saved-submission"
-import { planRow, sheetTotal } from "@/lib/sheet"
+import { planRow, sheetTotal, slotLabel } from "@/lib/sheet"
 
 type SheetSubject = {
   slug: string
   name: string
-  group: string | null // e.g. "Flexible Core 1", null for core subjects
+  // The elective group, e.g. { title: "Flexible Core 1: pick yours",
+  // collapsed: false }; null for core subjects. `collapsed` marks the long
+  // lists (program electives and minors) that a student takes several from.
+  group: { title: string; collapsed: boolean } | null
+}
+
+// One line of the table: a subject, or an empty slot still to be chosen.
+type Line = {
+  subject: SheetSubject | null
+  slot: string | null // e.g. "Flexible Core 1", null for core subjects
+  choices: SheetSubject[] | null // a one-choice slot's options
 }
 
 type Row = { total: string; grade: Grade | null }
@@ -85,14 +102,53 @@ export function SubjectSheet({
     setLoaded(true)
   }, [sem, branch, subjects])
 
+  // Core subjects, then one-choice slots, then added electives.
   const core = subjects.filter((s) => s.group === null)
-  const electives = picked.flatMap(
+  const slotTitles = [
+    ...new Set(
+      subjects.flatMap((s) =>
+        s.group && !s.group.collapsed ? [s.group.title] : []
+      )
+    ),
+  ]
+  const added = picked.flatMap(
     (slug) => subjects.find((s) => s.slug === slug) ?? []
   )
-  const shown = [...core, ...electives]
-  const others = subjects.filter((s) => s.group && !picked.includes(s.slug))
-  const groups = [...new Set(others.map((s) => s.group!))]
-  const showGrades = gradeEntryOpen && shown.some((s) => takesGrade(s.name))
+  const lines: Line[] = [
+    ...core.map((subject) => ({ subject, slot: null, choices: null })),
+    ...slotTitles.flatMap((title) => {
+      const choices = subjects.filter((s) => s.group?.title === title)
+      const chosen = added.filter((s) => s.group?.title === title)
+      return (chosen.length > 0 ? chosen : [null]).map((subject) => ({
+        subject,
+        slot: slotLabel(title),
+        choices,
+      }))
+    }),
+    ...added
+      .filter((s) => s.group?.collapsed)
+      .map((subject) => ({
+        subject,
+        slot: slotLabel(subject.group!.title),
+        choices: null,
+      })),
+  ]
+  const shown = lines.flatMap((line) => line.subject ?? [])
+
+  // What "Add an elective" offers, under each group's heading.
+  const addable = subjects.filter(
+    (s) => s.group?.collapsed && !picked.includes(s.slug)
+  )
+  const addGroups = [...new Set(addable.map((s) => s.group!.title))].map(
+    (title) => ({
+      label: slotLabel(title),
+      options: addable
+        .filter((s) => s.group!.title === title)
+        .map((s) => ({ value: s.slug, label: s.name })),
+    })
+  )
+
+  const showGrades = gradeEntryOpen && subjects.some((s) => takesGrade(s.name))
   const columns = showGrades ? WITH_GRADE : NO_GRADE
 
   const plans = shown.map((subject) => ({
@@ -114,6 +170,21 @@ export function SubjectSheet({
       delete rest[slug]
       return rest
     })
+    setSummary(null)
+  }
+
+  // Picks (or changes) a one-choice slot. Marks typed against a subject
+  // picked by mistake move to the new one, unless they were already saved.
+  function choose(previous: string | null, slug: string) {
+    setPicked((p) => [...p.filter((x) => x !== previous), slug])
+    if (previous !== null && !saved[previous] && rows[previous]) {
+      change(slug, rows[previous])
+    }
+    setSummary(null)
+  }
+
+  function remove(slug: string) {
+    setPicked((p) => p.filter((x) => x !== slug))
     setSummary(null)
   }
 
@@ -210,10 +281,10 @@ export function SubjectSheet({
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-3">
+    <form onSubmit={save} noValidate className="flex flex-col">
       {turnstile.widget}
 
-      <div className="border-2 border-primary">
+      <div>
         <div
           aria-hidden="true"
           className={`${columns} border-b-2 border-primary px-3 py-1.5`}
@@ -222,19 +293,79 @@ export function SubjectSheet({
           <span className="print-label">/ 100</span>
           {showGrades && <span className="print-label">Grade</span>}
         </div>
-        <ul className="divide-y divide-border">
-          {shown.map(({ slug, name }) => {
-            const row = rows[slug] ?? EMPTY_ROW
-            const state = status[slug]
+        <ul className="divide-y divide-border border-b border-border">
+          {lines.map(({ subject, slot, choices }) => {
+            const slug = subject?.slug ?? null
+            const name = subject?.name ?? slot!
+            const row = (slug && rows[slug]) || EMPTY_ROW
+            const state = slug ? status[slug] : undefined
+            const off = !loaded || busy || subject === null
+            const link = slug && `/sem/${sem}/${branch}/${slug}`
             return (
-              <li key={slug} className="px-3 py-2">
+              <li key={slug ?? slot} className="px-3 py-2">
+                {slot && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="print-label">{slot}</span>
+                    {choices && link ? (
+                      <Link
+                        href={link}
+                        className="inline-flex min-h-8 items-center text-sm font-semibold text-primary underline"
+                      >
+                        See cutoffs
+                      </Link>
+                    ) : (
+                      !choices &&
+                      slug &&
+                      !saved[slug] && (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${name}`}
+                          className="grid size-8 cursor-pointer place-items-center text-muted-foreground hover:bg-secondary"
+                          disabled={busy}
+                          onClick={() => remove(slug)}
+                        >
+                          <X aria-hidden="true" className="size-4" />
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
                 <div className={columns}>
-                  <Link
-                    href={`/sem/${sem}/${branch}/${slug}`}
-                    className="text-sm leading-snug font-semibold underline-offset-2 hover:underline"
-                  >
-                    {name}
-                  </Link>
+                  {choices ? (
+                    <OptionPicker
+                      ariaLabel={`${slot}: your subject`}
+                      placeholder="Choose subject"
+                      value={slug}
+                      disabled={!loaded || busy}
+                      groups={[
+                        {
+                          options: choices.map((c) => ({
+                            value: c.slug,
+                            label: c.name,
+                          })),
+                        },
+                      ]}
+                      onChange={(next) => choose(slug, next)}
+                    />
+                  ) : (
+                    <Link
+                      href={link!}
+                      className="flex min-h-11 items-center gap-0.5 text-sm leading-snug font-semibold hover:underline"
+                    >
+                      <span>
+                        {/* The arrow stays with the last word, so it never
+                            wraps onto a line of its own. */}
+                        {name.slice(0, name.lastIndexOf(" ") + 1)}
+                        <span className="whitespace-nowrap">
+                          {name.slice(name.lastIndexOf(" ") + 1)}
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="inline size-4 align-[-0.2em] text-primary"
+                          />
+                        </span>
+                      </span>
+                    </Link>
+                  )}
                   <Input
                     aria-label={`${name}: total out of 100`}
                     aria-invalid={state?.kind === "error"}
@@ -242,29 +373,29 @@ export function SubjectSheet({
                     autoComplete="off"
                     className="h-11 px-2 text-center"
                     value={row.total}
-                    disabled={!loaded || busy}
-                    onChange={(e) => change(slug, { total: e.target.value })}
+                    disabled={off}
+                    onChange={(e) => change(slug!, { total: e.target.value })}
                   />
                   {showGrades &&
                     (takesGrade(name) ? (
-                      <select
-                        aria-label={`${name}: grade you got`}
-                        className="h-11 w-full border-2 border-input bg-background px-1 text-base font-bold disabled:opacity-50"
-                        value={row.grade ?? ""}
-                        disabled={!loaded || busy}
-                        onChange={(e) =>
-                          change(slug, {
-                            grade: (e.target.value || null) as Grade | null,
-                          })
+                      <OptionPicker
+                        ariaLabel={`${name}: grade you got`}
+                        placeholder="–"
+                        value={row.grade}
+                        disabled={off}
+                        className="text-base font-bold"
+                        groups={[
+                          {
+                            options: GRADES.map((g) => ({
+                              value: g,
+                              label: g,
+                            })),
+                          },
+                        ]}
+                        onChange={(grade) =>
+                          change(slug!, { grade: grade as Grade })
                         }
-                      >
-                        <option value="">–</option>
-                        {GRADES.map((grade) => (
-                          <option key={grade} value={grade}>
-                            {grade}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     ) : (
                       // Labs have fixed cutoffs, so no grade to pick.
                       <span className="text-center text-sm text-muted-foreground">
@@ -294,57 +425,44 @@ export function SubjectSheet({
             )
           })}
         </ul>
-        {others.length > 0 && (
-          <label className="relative flex items-center border-t border-border">
-            <span className="sr-only">Add an elective</span>
-            <select
-              className="h-12 w-full appearance-none bg-transparent px-3 text-sm font-semibold text-primary"
-              value=""
+        {addGroups.length > 0 && (
+          <div className="border-b border-border px-3 py-2">
+            <OptionPicker
+              ariaLabel="Add a program elective or minor"
+              placeholder="+ Add program elective / minor"
+              value={null}
               disabled={!loaded || busy}
-              onChange={(e) => setPicked([...picked, e.target.value])}
-            >
-              <option value="">+ Add an elective</option>
-              {groups.map((group) => (
-                <optgroup key={group} label={group}>
-                  {others
-                    .filter((s) => s.group === group)
-                    .map((s) => (
-                      <option key={s.slug} value={s.slug}>
-                        {s.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 size-4 text-primary"
+              groups={addGroups}
+              onChange={(slug) => setPicked((p) => [...p, slug])}
+              className="border-primary text-primary"
             />
-          </label>
+          </div>
         )}
       </div>
 
-      <Button
-        type="submit"
-        className="h-12 w-full text-base"
-        disabled={!loaded || busy}
-      >
-        {busy
-          ? "Saving…"
-          : toSave === 0
-            ? "Save"
-            : `Save ${toSave} ${toSave === 1 ? "subject" : "subjects"}`}
-      </Button>
-      {summary && (
-        <p role="status" className="text-center text-sm font-semibold">
-          {summary}
-        </p>
-      )}
-      {turnstile.problem && (
-        <p role="alert" className="text-center text-sm text-destructive">
-          {turnstile.problem}
-        </p>
-      )}
+      <div className="flex flex-col gap-2 p-3">
+        <Button
+          type="submit"
+          className="h-12 w-full text-base"
+          disabled={!loaded || busy}
+        >
+          {busy
+            ? "Saving…"
+            : toSave === 0
+              ? "Save"
+              : `Save ${toSave} ${toSave === 1 ? "subject" : "subjects"}`}
+        </Button>
+        {summary && (
+          <p role="status" className="text-center text-sm font-semibold">
+            {summary}
+          </p>
+        )}
+        {turnstile.problem && (
+          <p role="alert" className="text-center text-sm text-destructive">
+            {turnstile.problem}
+          </p>
+        )}
+      </div>
     </form>
   )
 }

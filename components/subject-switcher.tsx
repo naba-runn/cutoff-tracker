@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react"
 import Link from "next/link"
 
 import { SubjectList } from "@/components/subject-list"
+import { pickerHref } from "@/lib/picker"
 import type { Branch } from "@/lib/subjects"
 
 export function SubjectSwitcher({
@@ -29,10 +30,11 @@ export function SubjectSwitcher({
       <div className="border-t border-border">
         {showSheet && (
           <Link
-            href={`/sem/${sem}/${branch.slug}/all`}
+            href={pickerHref(sem, branch)}
+            prefetch={false}
             className="flex min-h-12 items-center border-b border-border px-3 font-semibold text-primary underline hover:bg-secondary"
           >
-            Enter all subjects on one page
+            Enter all your marks together
           </Link>
         )}
         <SubjectList sem={sem} branch={branch} />

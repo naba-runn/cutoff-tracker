@@ -3,7 +3,9 @@
 //   2. Branch     →  /?sem=5&branch=it
 //      (semesters 1–2: cycle → /?sem=1&cycle=phy, then stream →
 //       /?sem=1&branch=cs-phy)
-//   3. Subjects   (links to the existing /sem/5/it/<subject> pages)
+//   3. Subjects   (the table where you enter your marks; each name links to
+//                  its /sem/5/it/<subject> page. A plain list instead for a
+//                  semester that isn't taking marks.)
 // Your choice in each step is highlighted, and tapping another option
 // changes it. The URL is the only state, so back, refresh and sharing all
 // work, and the page is rendered on the server: a shared link shows the
@@ -20,6 +22,7 @@ import { PickerScroll } from "@/components/picker-scroll"
 import { Bubble } from "@/components/omr"
 import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectList } from "@/components/subject-list"
+import { SubjectSheet } from "@/components/subject-sheet"
 import {
   CYCLES,
   type Cycle,
@@ -33,8 +36,18 @@ import {
   resolvePick,
   splitFirstYearBranch,
 } from "@/lib/picker"
-import { isGradeEntryOpen, isSemesterOpen } from "@/lib/session"
-import { type Branch, SEMESTERS, getBranches } from "@/lib/subjects"
+import {
+  getCurrentSession,
+  isGradeEntryOpen,
+  isSemesterOpen,
+  sessionLabel,
+} from "@/lib/session"
+import {
+  type Branch,
+  SEMESTERS,
+  getBranches,
+  getSubjects,
+} from "@/lib/subjects"
 
 // The tab title (and link-preview title) follows the URL, e.g.
 // "Sem 5 IT subjects | Cutoff Tracker" for a shared /?sem=5&branch=it.
@@ -158,23 +171,46 @@ function BranchStep({
   newestStep: string
 }) {
   const branches = getBranches(sem)
+  const grid = (
+    <div className="grid grid-cols-2 sm:grid-cols-3">
+      {branches.map((branch) => (
+        // prefetch={false}: these links set the "last_pick" cookie, so
+        // only load them when tapped (proxy.ts also skips prefetches).
+        <ChoiceLink
+          key={branch.slug}
+          href={pickerHref(sem, branch)}
+          selected={branch.slug === selected?.slug}
+          prefetch={false}
+        >
+          {branch.label}
+        </ChoiceLink>
+      ))}
+    </div>
+  )
+
+  if (selected) {
+    return (
+      <details
+        // A new pick closes it again.
+        key={selected.slug}
+        className="group/branch border-2 border-primary"
+      >
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-3 hover:bg-secondary [&::-webkit-details-marker]:hidden">
+          <span className="print-label">Branch</span>
+          <span className="mr-auto font-bold">{selected.label}</span>
+          <span className="text-sm font-semibold text-primary underline group-open/branch:hidden">
+            Change
+          </span>
+        </summary>
+        <div className="border-t border-border p-2">{grid}</div>
+      </details>
+    )
+  }
+
   return (
     <Step id="branch-heading" title="Pick your branch">
       {newestStep === `branches-${sem}` && <PickerScroll step={newestStep} />}
-      <div className="grid grid-cols-2 sm:grid-cols-3">
-        {branches.map((branch) => (
-          // prefetch={false}: these links set the "last_pick" cookie, so
-          // only load them when tapped (proxy.ts also skips prefetches).
-          <ChoiceLink
-            key={branch.slug}
-            href={pickerHref(sem, branch)}
-            selected={branch.slug === selected?.slug}
-            prefetch={false}
-          >
-            {branch.label}
-          </ChoiceLink>
-        ))}
-      </div>
+      {grid}
       {branches.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No branches for this semester yet.
@@ -248,6 +284,7 @@ function SubjectStep({
   branch: Branch
   newestStep: string
 }) {
+  const open = isSemesterOpen(sem)
   return (
     <Step
       id="subject-heading"
@@ -257,21 +294,36 @@ function SubjectStep({
       {newestStep === `subjects-${sem}-${branch.slug}` && (
         <PickerScroll step={newestStep} />
       )}
-      {!isSemesterOpen(sem) && (
-        <p className="border-b border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
-          Marks for semester {sem} aren&apos;t open right now. You can still
-          look around.
-        </p>
+      {open ? (
+        <>
+          <p className="border-b border-border px-3 py-2 text-sm text-pretty text-muted-foreground">
+            Fill in what you know, or tap a subject for its cutoffs. Anonymous,{" "}
+            {sessionLabel(getCurrentSession())}.
+          </p>
+          {/* `key`: another branch or semester starts a fresh table. */}
+          <SubjectSheet
+            key={`${sem}-${branch.slug}`}
+            sem={sem}
+            branch={branch.slug}
+            subjects={getSubjects(sem, branch).map((s) => ({
+              slug: s.slug,
+              name: s.name,
+              group: s.group
+                ? { title: s.group.title, collapsed: s.group.collapsed }
+                : null,
+            }))}
+            gradeEntryOpen={isGradeEntryOpen(sem)}
+          />
+        </>
+      ) : (
+        <>
+          <p className="border-b border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
+            Marks for semester {sem} aren&apos;t open right now. You can still
+            look around.
+          </p>
+          <SubjectList sem={sem} branch={branch} />
+        </>
       )}
-      {isSemesterOpen(sem) && (
-        <Link
-          href={`/sem/${sem}/${branch.slug}/all`}
-          className="flex min-h-12 items-center justify-center border-b border-border bg-primary px-3 font-semibold text-primary-foreground"
-        >
-          Enter all subjects on one page
-        </Link>
-      )}
-      <SubjectList sem={sem} branch={branch} />
     </Step>
   )
 }

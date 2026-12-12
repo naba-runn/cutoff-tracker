@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { SavedSubmission } from "@/lib/saved-submission"
-import { nextSubject, planRow, sheetTotal } from "@/lib/sheet"
+import { nextSubject, planRow, sheetTotal, slotLabel } from "@/lib/sheet"
 
 const subjects = [{ slug: "a" }, { slug: "b" }, { slug: "c" }]
 
@@ -89,6 +89,15 @@ describe("planRow", () => {
   it("sends marks again when the total changes", () => {
     expect(planRow({ ...row, total: "81", saved: breakdown }).kind).toBe(
       "marks"
+    )
+  })
+})
+
+describe("slotLabel", () => {
+  it("drops the instruction from a group title", () => {
+    expect(slotLabel("Flexible Core 1: pick yours")).toBe("Flexible Core 1")
+    expect(slotLabel("Aerodynamics minor: pick yours")).toBe(
+      "Aerodynamics minor"
     )
   })
 })

@@ -1,7 +1,7 @@
 "use client"
 
 // Under the "Saved" message: one tap to the next subject still to fill in,
-// or to the sheet with all of them. Only shown after a save, so reading
+// or to the table with all of them. Only shown after a save, so reading
 // localStorage happens in the browser.
 
 import { ArrowRight } from "lucide-react"
@@ -52,10 +52,12 @@ export function NextSubject({
         </Button>
       )}
       <Link
-        href={`/sem/${sem}/${branch}/all`}
+        href={`/?sem=${sem}&branch=${branch}`}
+        // Visiting it sets the "last_pick" cookie, so only load it when tapped.
+        prefetch={false}
         className="inline-flex min-h-11 items-center justify-center font-semibold text-primary underline"
       >
-        Enter all subjects on one page
+        All subjects
       </Link>
     </div>
   )

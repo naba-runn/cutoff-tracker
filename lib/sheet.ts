@@ -69,3 +69,9 @@ export function planRow({
     grade: askGrade ? grade : null,
   }
 }
+
+// An elective group's heading without the instruction, for labels on the
+// sheet: "Flexible Core 1: pick yours" → "Flexible Core 1".
+export function slotLabel(groupTitle: string): string {
+  return groupTitle.split(":")[0].trim()
+}
