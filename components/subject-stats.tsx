@@ -36,6 +36,7 @@ type SubjectStatsProps = {
   // card at the top (the "cutoffs-first" layout), so they aren't shown twice.
   showPrediction: boolean
   yourGrade?: Grade | null // the grade this browser added after results
+  resultsOut?: boolean // grade entry is open for this (theory) subject
 }
 
 // The response once a subject has enough submissions to show stats.
@@ -49,6 +50,7 @@ export function SubjectStats({
   yourTotal,
   showPrediction,
   yourGrade = null,
+  resultsOut = false,
 }: SubjectStatsProps) {
   if (loaded === null) {
     return <p className="text-sm text-muted-foreground">Loading stats…</p>
@@ -86,6 +88,7 @@ export function SubjectStats({
       yourTotal={yourTotal}
       showPrediction={showPrediction}
       yourGrade={yourGrade}
+      resultsOut={resultsOut}
     />
   )
 }
@@ -144,11 +147,13 @@ function StatsView({
   yourTotal,
   showPrediction,
   yourGrade,
+  resultsOut,
 }: {
   stats: EnoughStats
   yourTotal: number | null
   showPrediction: boolean
   yourGrade: Grade | null
+  resultsOut: boolean
 }) {
   // While there are few submissions the server rounds highest/lowest to the
   // nearest 5 (see lib/privacy.ts); "≈" shows they aren't exact.
@@ -208,6 +213,10 @@ function StatsView({
             <PredictedCutoffs
               prediction={stats.prediction}
               yourTotal={yourTotal}
+              reportedGrade={yourGrade}
+              gradesSoFar={
+                resultsOut ? (stats.realCutoffs?.graded ?? null) : null
+              }
             />
           )
         ))}

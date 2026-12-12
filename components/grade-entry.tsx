@@ -164,7 +164,7 @@ export function GradeEntry({
                 Saved · {total} / 100 → {status.grade}
               </strong>
               <br />
-              Real cutoffs show here once enough grades are in.
+              Real cutoffs will show on this page once enough grades are in.
             </p>
           )}
           {status.kind === "error" && (
