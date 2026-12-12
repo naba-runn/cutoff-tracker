@@ -3,6 +3,9 @@
 // cap or floor says "(max)" or "(min)". Once this browser has submitted, the
 // student's likely grade comes first, big (<YourResult>), and their row is
 // marked in the table.
+// After results (`gradesSoFar` given), a box above the table says these are
+// still predictions, and a student who added their grade sees that grade
+// instead of a likely one.
 // The numbers come from GET /api/stats; see lib/prediction.ts for how.
 
 import { ChevronDown } from "lucide-react"
@@ -22,6 +25,7 @@ import {
   type Grade,
   type Prediction,
 } from "@/lib/prediction"
+import type { Grade as FinalGrade } from "@/lib/grade-check"
 
 const RULE_SOURCE_URL = "https://www.desmos.com/calculator/lpjvq1sdv4"
 
@@ -39,10 +43,15 @@ type PredictedCutoffsProps = {
   prediction: Prediction
   yourTotal: number | null // set once this browser has submitted
   yourPercentile?: number | null // from the student's last submit
-  // False when a card title above already says "Likely cutoffs".
+  // False when a card title above already says "Predicted cutoffs".
   showTitle?: boolean
   // Given when this is the page's main answer: adds a Share button.
   subjectName?: string
+  // The grade this browser reported after results, if any.
+  reportedGrade?: FinalGrade | null
+  // How many students have added a grade. null before results (and while
+  // real cutoffs are switched off): then nothing is promised.
+  gradesSoFar?: number | null
 }
 
 export function PredictedCutoffs({
@@ -51,21 +60,29 @@ export function PredictedCutoffs({
   yourPercentile = null,
   showTitle = true,
   subjectName,
+  reportedGrade = null,
+  gradesSoFar = null,
 }: PredictedCutoffsProps) {
-  const yourGrade: Grade | null =
-    yourTotal === null ? null : predictedGrade(yourTotal, prediction.cutoffs)
+  // A reported grade beats a guess: no likely grade, and no row filled in
+  // (the predicted row could disagree with what they actually got).
+  const likelyGrade: Grade | null =
+    yourTotal === null || reportedGrade !== null
+      ? null
+      : predictedGrade(yourTotal, prediction.cutoffs)
 
   return (
     <div className="flex flex-col gap-3">
       {/* Your likely grade first: it's what you came for. */}
-      {yourTotal !== null && yourGrade !== null && (
+      {yourTotal !== null && (
         <YourResult
-          grade={yourGrade}
-          exact={false}
+          grade={reportedGrade ?? likelyGrade!}
+          exact={reportedGrade !== null}
           total={yourTotal}
           percentile={yourPercentile}
         />
       )}
+
+      {gradesSoFar !== null && <StillPredicted gradesSoFar={gradesSoFar} />}
 
       <div className="flex flex-col gap-1">
         {showTitle && (
@@ -84,7 +101,7 @@ export function PredictedCutoffs({
         </p>
       )}
 
-      <GradeBands bands={gradeBands(prediction.cutoffs)} yours={yourGrade} />
+      <GradeBands bands={gradeBands(prediction.cutoffs)} yours={likelyGrade} />
 
       {/* The bias note sits right under the table, readable, not small print. */}
       <p className="bg-secondary px-3 py-2 text-sm text-pretty">
@@ -140,6 +157,27 @@ export function PredictedCutoffs({
           </p>
         </div>
       </details>
+    </div>
+  )
+}
+
+// After results, before there are real cutoffs: says what the table below
+// is, what will replace it, and that added grades are being counted.
+function StillPredicted({ gradesSoFar }: { gradesSoFar: number }) {
+  return (
+    <div className="border-2 border-primary px-3 py-2 text-sm text-pretty">
+      <p className="font-bold">
+        These are predictions from marks, not real cutoffs
+      </p>
+      <p>
+        Real cutoffs, worked out from students&apos; actual grades, will replace
+        this table once enough grades come in.{" "}
+        {gradesSoFar === 0
+          ? "No grades added yet."
+          : gradesSoFar === 1
+            ? "1 grade added so far."
+            : `${gradesSoFar} grades added so far.`}
+      </p>
     </div>
   )
 }

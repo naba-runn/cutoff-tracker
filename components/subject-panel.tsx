@@ -154,6 +154,7 @@ export function SubjectPanel({
   function handleGradeSaved(newSaved: SavedSubmission) {
     saveSubmission(sem, branch, subject, newSaved)
     setSaved(newSaved)
+    setRefreshKey((k) => k + 1) // so the grade count includes this one
   }
 
   function handleSubmitted(newSaved: SavedSubmission) {
@@ -246,6 +247,7 @@ export function SubjectPanel({
           // In the cutoffs-first order they have their own card at the top.
           showPrediction={layout !== "cutoffs-first"}
           yourGrade={saved?.finalGrade ?? null}
+          resultsOut={askGrade}
         />
       </CardContent>
     </Card>
@@ -288,7 +290,7 @@ export function SubjectPanel({
           enoughStats?.prediction && (
             <Card>
               <CardHeader>
-                <CardTitle>Likely cutoffs</CardTitle>
+                <CardTitle>Predicted cutoffs</CardTitle>
               </CardHeader>
               <CardContent>
                 <PredictedCutoffs
@@ -297,6 +299,10 @@ export function SubjectPanel({
                   yourPercentile={yourPercentile}
                   showTitle={false}
                   subjectName={subjectName}
+                  reportedGrade={saved?.finalGrade ?? null}
+                  gradesSoFar={
+                    askGrade ? (enoughStats.realCutoffs?.graded ?? null) : null
+                  }
                 />
               </CardContent>
             </Card>

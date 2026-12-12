@@ -397,7 +397,9 @@ export function MarksForm({
           wasUpdate: alreadySubmitted,
           count: result.count,
           total: result.total,
-          grade: describeGrade(result.total),
+          // The grade they got, if asked for: never show a predicted one
+          // next to it.
+          grade: askGrade ? grade : describeGrade(result.total),
         })
         setAlreadySubmitted(true)
         onSubmitted({
@@ -662,6 +664,12 @@ export function MarksForm({
               <br />
               Share to unlock the{" "}
               {structure === "lab" ? "class stats" : "cutoffs"}
+              {askGrade && (
+                <>
+                  <br />
+                  Real cutoffs will show on this page once enough grades are in.
+                </>
+              )}
             </p>
             <ShareButton subjectName={subjectName} variant="default" />
           </div>
@@ -684,6 +692,12 @@ export function MarksForm({
                 <>
                   <br />
                   Your earlier entry was replaced.
+                </>
+              )}
+              {askGrade && (
+                <>
+                  <br />
+                  Real cutoffs will show on this page once enough grades are in.
                 </>
               )}
             </p>
