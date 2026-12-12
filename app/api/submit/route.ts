@@ -338,3 +338,69 @@ async function saveGradeOnly(entry: {
     finalGrade: entry.finalGrade,
   })
 }
+
+// DELETE /api/submit — removes this browser's own entry for one subject.
+//
+//   { sem: 5, branch: "ece", subject: "vlsi-testing-and-testability",
+//     browserId: "<uuid>" }
+//
+// Used when a student picked the wrong elective: once the marks are saved
+// under the right subject, the mistaken entry is removed, so it stops
+// counting in the other class's stats.
+//
+// It can only ever remove the row with this browser ID (a random ID nobody
+// else knows), in the current session. As with a grade on its own, no
+// Turnstile check: making that row needed the bot check.
+export async function DELETE(request: Request) {
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return badRequest("Request body must be JSON.")
+  }
+  if (typeof body !== "object" || body === null) {
+    return badRequest("Request body must be a JSON object.")
+  }
+
+  const sem = parseSemester(String(body.sem))
+  if (sem === null) return badRequest("Unknown semester.")
+
+  const branch = findBranch(sem, String(body.branch))
+  if (branch === null) return badRequest("Unknown branch.")
+
+  const subject = findSubject(sem, branch, String(body.subject))
+  if (subject === null) return badRequest("Unknown subject.")
+
+  // Entries can only change while the semester takes marks.
+  const closed = entryClosedReason(sem, { marks: true, grade: false })
+  if (closed !== null) return badRequest(closed)
+
+  const browserId = body.browserId
+  if (typeof browserId !== "string" || !UUID_PATTERN.test(browserId)) {
+    return badRequest("Invalid browser ID.")
+  }
+
+  const session = getCurrentSession()
+  const { error } = await getSupabase().from("submissions").delete().match({
+    session,
+    semester: sem,
+    branch: branch.slug,
+    subject: subject.slug,
+    browser_id: browserId,
+  })
+
+  if (error) {
+    console.error("Failed to remove submission:", error)
+    return Response.json(
+      { error: "Couldn't remove your old entry. Please try again." },
+      { status: 500 }
+    )
+  }
+
+  const branches = poolBranches(sem, branch.slug, subject.slug)
+  revalidateTag(statsTag(session, sem, poolKey(branches), subject.slug), {
+    expire: 0,
+  })
+
+  return Response.json({ ok: true })
+}

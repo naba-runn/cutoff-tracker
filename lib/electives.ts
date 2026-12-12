@@ -268,8 +268,23 @@ function electiveOptions(programme: Programme, fixes: Fixes): Option[] {
 
 // ---- Putting it together ----
 
+// An elective slot on a student's timetable, e.g. "Program Elective III",
+// with the subjects (slugs) it can be filled with.
+export type ElectiveSlot = { name: string; options: string[] }
+
+// "Program Elective - III / Minor Specialization" → "Program Elective III"
+export function tidySlotName(name: string): string {
+  return name
+    .replace(/\(.*?\)/g, "")
+    .replace(/\/\s*minor speciali[sz]ation/i, "")
+    .replace(/\s*[-–]\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 export type MergeResult = {
   subjects: MergedSubject[]
+  slots: ElectiveSlot[]
   // Slugs of subjects.json entries that are no longer pages (replaced slots
   // and open electives). Their old URLs redirect to the branch page.
   removedSlugs: string[]
@@ -335,10 +350,18 @@ export function mergeSubjects(
   const unofficial = /reddit|\br\/\w/i.test(programme?.source ?? "")
   const subjects: MergedSubject[] = []
   const removedSlugs: string[] = []
+  // Each slot that became a list, with which list it takes from.
+  const slotEntries: {
+    name: string
+    action: Entry["action"]
+    index: number
+  }[] = []
+  const optionSlugs = new Map<number, string[]>() // entry index → slugs
+  let electivesIndex = -1
   let electivesAdded = false
   let groupCount = 0
 
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     if (entry.action === "keep") {
       subjects.push({
         name: entry.name,
@@ -350,11 +373,19 @@ export function mergeSubjects(
 
     removedSlugs.push(slugify(entry.name))
     if (entry.action === "remove") continue
+    slotEntries.push({
+      name: tidySlotName(entry.name),
+      action: entry.action,
+      index,
+    })
     // All elective slots share one list, added at the first slot.
     if (entry.action === "elective") {
       if (electivesAdded) continue
       electivesAdded = true
+      electivesIndex = index
     }
+    const slugs: string[] = []
+    optionSlugs.set(index, slugs)
 
     const groups = new Map<string, SubjectGroup>()
     for (const option of entry.options) {
@@ -382,10 +413,20 @@ export function mergeSubjects(
       if (option.code) subject.code = option.code
       if (unofficial) subject.unofficial = true
       subjects.push(subject)
+      slugs.push(subject.slug)
     }
   }
 
-  return { subjects, removedSlugs }
+  const slots = slotEntries.map(({ name, action, index }) => ({
+    name,
+    options:
+      optionSlugs.get(action === "elective" ? electivesIndex : index) ?? [],
+  }))
+  return {
+    subjects,
+    removedSlugs,
+    slots: slots.filter((s) => s.options.length),
+  }
 }
 
 // "web-technologies", or "web-technologies-ict-3131" if that is taken.

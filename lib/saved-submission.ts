@@ -53,3 +53,16 @@ export function saveSubmission(
     // Not being able to remember it isn't worth bothering the student about.
   }
 }
+
+// Forgets the entry, once it has been removed from the server.
+export function removeSubmission(
+  sem: number,
+  branch: string,
+  subject: string
+): void {
+  try {
+    localStorage.removeItem(storageKey(sem, branch, subject))
+  } catch {
+    // Storage blocked: nothing was kept in the first place.
+  }
+}

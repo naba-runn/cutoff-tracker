@@ -37,7 +37,8 @@ export default function PrivacyPage() {
           <li>the session, semester, branch and subject</li>
           <li>
             an anonymous browser ID: a random code made by your browser, so
-            submitting again replaces your entry instead of adding a second one
+            submitting again replaces your entry instead of adding a second one,
+            and changing an elective you picked by mistake removes the old entry
           </li>
           <li>when you submitted</li>
         </ul>

@@ -12,6 +12,7 @@ import retiredData from "@/data/retired-subjects.json"
 import subjectsData from "@/data/subjects.json"
 import unconfirmedData from "@/data/unconfirmed-credits.json"
 import {
+  type ElectiveSlot,
   type Fixes,
   type MergeResult,
   type MergedSubject,
@@ -22,7 +23,7 @@ import {
 import { slugify } from "@/lib/slug"
 
 export { slugify }
-export type { SubjectGroup }
+export type { ElectiveSlot, SubjectGroup }
 
 // Shape of the JSON: { "3-CS": { "Data Structures": 4, ... }, ... }
 const data: Record<string, Record<string, number>> = subjectsData
@@ -130,6 +131,11 @@ function mergedFor(sem: number, branch: Branch): MergeResult {
 
 export function getSubjects(sem: number, branch: Branch): Subject[] {
   return mergedFor(sem, branch).subjects
+}
+
+// The elective slots (e.g. "Flexible Core 1") and what can fill each.
+export function getSlots(sem: number, branch: Branch): ElectiveSlot[] {
+  return mergedFor(sem, branch).slots
 }
 
 // Core subjects only (no elective options): these pages are built ahead of
