@@ -8,6 +8,7 @@ import {
   parsePickerParams,
   parseSavedPick,
   pickerHref,
+  pickerSemesters,
   resolvePick,
   toSearchParams,
 } from "@/lib/picker"
@@ -246,5 +247,17 @@ describe("semesters 1–2: cycle then stream", () => {
   it("pickerHref keeps ?cycle= only without a branch", () => {
     expect(pickerHref(1, null, { cycle: "chm" })).toBe("/?sem=1&cycle=chm")
     expect(pickerHref(1, csPhy, { cycle: "chm" })).toBe("/?sem=1&branch=cs-phy")
+  })
+})
+
+describe("pickerSemesters", () => {
+  it("offers only the open semesters", () => {
+    expect(pickerSemesters([1, 2, 3, 4], (sem) => sem % 2 === 1)).toEqual([
+      1, 3,
+    ])
+  })
+
+  it("offers every semester when none is open", () => {
+    expect(pickerSemesters([1, 2], () => false)).toEqual([1, 2])
   })
 })
