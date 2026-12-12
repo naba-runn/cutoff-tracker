@@ -26,7 +26,6 @@ import { Check } from "lucide-react"
 import { useState } from "react"
 
 import { GradeBubbles } from "@/components/grade-bubbles"
-import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -91,7 +90,6 @@ type MarksFormProps = {
   sem: number
   branch: string // branch slug, e.g. "cs"
   subject: string // subject slug, e.g. "data-structures"
-  subjectName: string // e.g. "Data Structures", for the share message
   structure: Structure // theory or lab: decides which boxes to show
   saved: SavedSubmission | null // what this browser submitted before, if anything
   onSubmitted: (saved: SavedSubmission) => void
@@ -108,7 +106,6 @@ export function MarksForm({
   sem,
   branch,
   subject,
-  subjectName,
   structure,
   saved,
   onSubmitted,
@@ -494,7 +491,6 @@ export function MarksForm({
               </>
             )}
           </p>
-          <ShareButton subjectName={subjectName} />
         </div>
       )}
       {status.kind !== "error" && turnstile.problem && (

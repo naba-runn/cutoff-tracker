@@ -178,7 +178,7 @@ function BranchStep({
 }) {
   const branches = getBranches(sem)
   const grid = (
-    <div className="grid grid-cols-2 sm:grid-cols-3">
+    <div className="grid grid-cols-3">
       {branches.map((branch) => (
         // prefetch={false}: these links set the "last_pick" cookie, so
         // only load them when tapped (proxy.ts also skips prefetches).
@@ -187,6 +187,7 @@ function BranchStep({
           href={pickerHref(sem, branch)}
           selected={branch.slug === selected?.slug}
           prefetch={false}
+          compact
         >
           {branch.label}
         </ChoiceLink>
@@ -410,11 +411,13 @@ function ChoiceLink({
   href,
   selected,
   prefetch,
+  compact = false, // smaller, for a long list like the branches
   children,
 }: {
   href: string
   selected: boolean
   prefetch?: boolean
+  compact?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -423,12 +426,12 @@ function ChoiceLink({
       scroll={false}
       prefetch={prefetch}
       aria-current={selected ? "true" : undefined}
-      className={`flex min-h-12 items-center gap-3 px-2 hover:bg-secondary ${selected ? "font-bold" : "font-medium"}`}
+      className={`flex items-center hover:bg-secondary ${compact ? "min-h-11 gap-1.5 px-1 text-[0.9375rem]" : "min-h-12 gap-3 px-2"} ${selected ? "font-bold" : "font-medium"}`}
     >
       <Bubble
         fill={selected ? "you" : "empty"}
         stroke={selected}
-        className="h-5 w-8"
+        className={compact ? "h-3.5 w-5 shrink-0" : "h-5 w-8"}
       />
       {children}
     </Link>

@@ -1,4 +1,6 @@
 import type { Metadata } from "next"
+import { ArrowLeft } from "lucide-react"
+import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 
 import { LabCutoffs } from "@/components/lab-cutoffs"
@@ -103,8 +105,8 @@ export default async function SubjectPage(
   )
 
   return (
-    <main className="flex flex-1 flex-col gap-5 py-4 sm:py-6">
-      <div className="flex flex-col gap-3">
+    <main className="flex flex-1 flex-col gap-3 py-4 sm:py-6">
+      <div className="flex flex-col gap-2">
         {/* The sheet's header: the site, then Semester / Branch / Credits
             boxes. Semester and Branch link back to the picker. */}
         <SheetHeader
@@ -118,6 +120,17 @@ export default async function SubjectPage(
             { label: "Credits", value: subject.credits },
           ]}
         />
+        {/* Back to the table of every subject: the next one to fill in, or
+            the right one if this was picked by mistake. */}
+        <Link
+          href={pickerHref(sem, branch)}
+          // Visiting it sets the "last_pick" cookie, so only load when tapped.
+          prefetch={false}
+          className="-my-1 inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-primary underline"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          All subjects
+        </Link>
         <div className="flex flex-col gap-1">
           <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-[-0.01em] text-balance">
             {subject.name}
@@ -149,7 +162,6 @@ export default async function SubjectPage(
           sem={sem}
           branch={branch.slug}
           subject={subject.slug}
-          subjectName={subject.name}
           structure={structureFor(subject.name)}
           sessionLabel={sessionLabel(getCurrentSession())}
           gradeEntryOpen={isGradeEntryOpen(sem)}

@@ -10,7 +10,6 @@
 
 import { ChevronDown } from "lucide-react"
 
-import { ShareButton } from "@/components/share-button"
 import { YourResult } from "@/components/your-result"
 import {
   HIGH_CONFIDENCE_FROM,
@@ -45,8 +44,6 @@ type PredictedCutoffsProps = {
   yourPercentile?: number | null // from the student's last submit
   // False when a card title above already says "Predicted cutoffs".
   showTitle?: boolean
-  // Given when this is the page's main answer: adds a Share button.
-  subjectName?: string
   // The grade this browser reported after results, if any.
   reportedGrade?: FinalGrade | null
   // How many students have added a grade. null before results (and while
@@ -59,7 +56,6 @@ export function PredictedCutoffs({
   yourTotal,
   yourPercentile = null,
   showTitle = true,
-  subjectName,
   reportedGrade = null,
   gradesSoFar = null,
 }: PredictedCutoffsProps) {
@@ -106,8 +102,6 @@ export function PredictedCutoffs({
         <span className="font-bold">Unofficial estimate.</span> High scorers
         submit more, so real cutoffs may be lower.
       </p>
-
-      {subjectName && <ShareButton subjectName={subjectName} />}
 
       <details className="group/how text-sm text-muted-foreground">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-primary [&::-webkit-details-marker]:hidden">
