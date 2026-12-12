@@ -10,6 +10,7 @@ import {
   classifySlot,
   mergeSubjects,
   tidyGroupName,
+  tidySlotName,
 } from "@/lib/electives"
 import { slugify } from "@/lib/slug"
 import {
@@ -404,6 +405,17 @@ describe("tidyGroupName", () => {
     expect(tidyGroupName("STREAM: FINTECH (HUM)")).toBe("Fintech")
     expect(tidyGroupName("II. Industrial IoT Systems")).toBe(
       "Industrial IoT Systems"
+    )
+  })
+})
+
+describe("tidySlotName", () => {
+  it("drops labels and the minor suffix", () => {
+    expect(tidySlotName("Program Elective - III / Minor Specialization")).toBe(
+      "Program Elective III"
+    )
+    expect(tidySlotName("Flexible Core - 1 (A1/B1/C1/D1)")).toBe(
+      "Flexible Core 1"
     )
   })
 })

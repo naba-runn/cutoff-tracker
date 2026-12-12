@@ -3,7 +3,9 @@
 //   2. Branch     →  /?sem=5&branch=it
 //      (semesters 1–2: cycle → /?sem=1&cycle=phy, then stream →
 //       /?sem=1&branch=cs-phy)
-//   3. Subjects   (links to the existing /sem/5/it/<subject> pages)
+//   3. Subjects   (a table to enter every total and grade; each name links
+//                  to its /sem/5/it/<subject> page. A plain list instead for
+//                  a semester that isn't taking marks.)
 // Your choice in each step is highlighted, and tapping another option
 // changes it. The URL is the only state, so back, refresh and sharing all
 // work, and the page is rendered on the server: a shared link shows the
@@ -20,6 +22,7 @@ import { PickerScroll } from "@/components/picker-scroll"
 import { Bubble } from "@/components/omr"
 import { SheetHeader } from "@/components/site-wordmark"
 import { SubjectList } from "@/components/subject-list"
+import { SubjectSheet } from "@/components/subject-sheet"
 import {
   CYCLES,
   type Cycle,
@@ -29,11 +32,19 @@ import {
   isFirstYear,
   parsePickerParams,
   pickerHref,
+  pickerSemesters,
   resolvePick,
   splitFirstYearBranch,
 } from "@/lib/picker"
-import { isSemesterOpen } from "@/lib/session"
-import { type Branch, SEMESTERS, getBranches } from "@/lib/subjects"
+import { isLabSubject } from "@/lib/marks"
+import { isGradeEntryOpen, isSemesterOpen } from "@/lib/session"
+import {
+  type Branch,
+  SEMESTERS,
+  getBranches,
+  getSlots,
+  getSubjects,
+} from "@/lib/subjects"
 
 // The tab title (and link-preview title) follows the URL, e.g.
 // "Sem 5 IT subjects | Cutoff Tracker" for a shared /?sem=5&branch=it.
@@ -67,12 +78,14 @@ export default async function HomePage(props: PageProps<"/">) {
           : `branches-${sem}`
 
   return (
-    <main className="flex flex-1 flex-col gap-5 py-4 sm:py-6">
+    <main className="flex flex-1 flex-col gap-3 py-4 sm:py-6">
       <div className="flex flex-col gap-2">
         <SheetHeader isHome />
-        <p className="text-sm text-muted-foreground">
-          MIT Manipal · Anonymous marks, estimated grade cutoffs.
-        </p>
+        {branch === null && (
+          <p className="text-sm text-muted-foreground">
+            MIT Manipal · Anonymous marks, estimated grade cutoffs.
+          </p>
+        )}
       </div>
 
       {restored && (
@@ -115,32 +128,42 @@ function SemesterStep({
   selected: number | null
   newestStep: string
 }) {
+  const semesters = pickerSemesters(
+    SEMESTERS,
+    (sem) => isSemesterOpen(sem) || isGradeEntryOpen(sem)
+  )
   return (
-    <Step id="semester-heading" title="Pick your semester">
+    <section
+      aria-labelledby="semester-heading"
+      className="flex items-center gap-2 border-2 border-primary px-3"
+    >
       {newestStep === "semesters" && <PickerScroll step={newestStep} />}
+      <h2 id="semester-heading" className="print-label">
+        Semester
+      </h2>
       {/* One row of numbered bubbles, like the digit rows on an answer
           sheet. The chosen one is filled in. */}
-      <div className="grid grid-cols-8 gap-1">
-        {SEMESTERS.map((sem) => (
+      <div className="flex flex-1 justify-end">
+        {semesters.map((sem) => (
           <Link
             key={sem}
             href={pickerHref(sem)}
             scroll={false}
             aria-current={sem === selected ? "true" : undefined}
-            className="flex min-h-14 items-center justify-center hover:bg-secondary"
+            aria-label={`Semester ${sem}`}
+            className="flex min-h-12 w-14 items-center justify-center hover:bg-secondary"
           >
-            <span className="sr-only">Semester {sem}</span>
             <Bubble
               fill={sem === selected ? "you" : "empty"}
               stroke={sem === selected}
-              className="h-8 w-full max-w-12 text-base"
+              className="h-7 w-10 text-base"
             >
               {sem}
             </Bubble>
           </Link>
         ))}
       </div>
-    </Step>
+    </section>
   )
 }
 
@@ -154,23 +177,35 @@ function BranchStep({
   newestStep: string
 }) {
   const branches = getBranches(sem)
+  const grid = (
+    <div className="grid grid-cols-2 sm:grid-cols-3">
+      {branches.map((branch) => (
+        // prefetch={false}: these links set the "last_pick" cookie, so
+        // only load them when tapped (proxy.ts also skips prefetches).
+        <ChoiceLink
+          key={branch.slug}
+          href={pickerHref(sem, branch)}
+          selected={branch.slug === selected?.slug}
+          prefetch={false}
+        >
+          {branch.label}
+        </ChoiceLink>
+      ))}
+    </div>
+  )
+
+  if (selected) {
+    return (
+      <Folded key={selected.slug} label="Branch" value={selected.label}>
+        {grid}
+      </Folded>
+    )
+  }
+
   return (
     <Step id="branch-heading" title="Pick your branch">
       {newestStep === `branches-${sem}` && <PickerScroll step={newestStep} />}
-      <div className="grid grid-cols-2 sm:grid-cols-3">
-        {branches.map((branch) => (
-          // prefetch={false}: these links set the "last_pick" cookie, so
-          // only load them when tapped (proxy.ts also skips prefetches).
-          <ChoiceLink
-            key={branch.slug}
-            href={pickerHref(sem, branch)}
-            selected={branch.slug === selected?.slug}
-            prefetch={false}
-          >
-            {branch.label}
-          </ChoiceLink>
-        ))}
-      </div>
+      {grid}
       {branches.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No branches for this semester yet.
@@ -194,7 +229,7 @@ function FirstYearSteps({
   newestStep: string
 }) {
   const stream = branch ? (splitFirstYearBranch(branch)?.stream ?? null) : null
-  return (
+  const steps = (
     <>
       <Step id="cycle-heading" title="Pick your cycle">
         {newestStep === `branches-${sem}` && <PickerScroll step={newestStep} />}
@@ -233,6 +268,13 @@ function FirstYearSteps({
       )}
     </>
   )
+
+  if (branch === null) return steps
+  return (
+    <Folded key={branch.slug} label="Branch" value={branch.label}>
+      <div className="flex flex-col gap-2">{steps}</div>
+    </Folded>
+  )
 }
 
 function SubjectStep({
@@ -253,14 +295,84 @@ function SubjectStep({
       {newestStep === `subjects-${sem}-${branch.slug}` && (
         <PickerScroll step={newestStep} />
       )}
-      {!isSemesterOpen(sem) && (
-        <p className="border-b border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
-          Marks for semester {sem} aren&apos;t open right now. You can still
-          look around.
-        </p>
+      {isSemesterOpen(sem) ? (
+        <Sheet sem={sem} branch={branch} />
+      ) : (
+        <>
+          <p className="border-b border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">
+            Marks for semester {sem} aren&apos;t open right now. You can still
+            look around.
+          </p>
+          <SubjectList sem={sem} branch={branch} />
+        </>
       )}
-      <SubjectList sem={sem} branch={branch} />
     </Step>
+  )
+}
+
+// The marks table (theory subjects), with links to the lab pages under it.
+function Sheet({ sem, branch }: { sem: number; branch: Branch }) {
+  const all = getSubjects(sem, branch)
+  const theory = all.filter((s) => !isLabSubject(s.name))
+  const labs = all.filter((s) => isLabSubject(s.name))
+  return (
+    <>
+      {/* `key`: another semester or branch starts a fresh table. */}
+      <SubjectSheet
+        key={`${sem}-${branch.slug}`}
+        sem={sem}
+        branch={branch.slug}
+        subjects={theory.map((s) => ({
+          slug: s.slug,
+          name: s.name,
+          group: s.group?.title.split(":")[0],
+        }))}
+        core={theory.filter((s) => !s.group).map((s) => s.slug)}
+        slots={getSlots(sem, branch)}
+        askGrade={isGradeEntryOpen(sem)}
+      />
+      {labs.length > 0 && (
+        <div className="border-t border-border px-3 py-1">
+          <p className="print-label pt-1">Lab cutoffs</p>
+          <ul>
+            {labs.map((lab) => (
+              <li key={lab.slug}>
+                <Link
+                  href={`/sem/${sem}/${branch.slug}/${lab.slug}`}
+                  className="flex min-h-11 items-center text-sm font-semibold text-primary underline"
+                >
+                  {lab.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+}
+
+// A step that's been answered: one line, opening to change it.
+function Folded({
+  label,
+  value,
+  children,
+}: {
+  label: string
+  value: string
+  children: React.ReactNode
+}) {
+  return (
+    <details className="group/folded border-2 border-primary">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 hover:bg-secondary [&::-webkit-details-marker]:hidden">
+        <span className="print-label">{label}</span>
+        <span className="mr-auto font-bold">{value}</span>
+        <span className="text-sm font-semibold text-primary underline group-open/folded:hidden">
+          Change
+        </span>
+      </summary>
+      <div className="border-t border-border p-2">{children}</div>
+    </details>
   )
 }
 

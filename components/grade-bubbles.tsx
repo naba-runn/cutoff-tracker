@@ -17,12 +17,16 @@ export function GradeBubbles({
   onChange,
   invalid = false,
   labelledBy,
+  onTap,
 }: {
   name: string // the radio group's name, unique on the page
   value: Grade | null
   onChange: (grade: Grade) => void
   invalid?: boolean
   labelledBy: string // id of the visible label ("Grade you got")
+  // A grade was tapped (not reached with the arrow keys), e.g. to close the
+  // row of bubbles.
+  onTap?: () => void
 }) {
   return (
     <div
@@ -39,6 +43,9 @@ export function GradeBubbles({
         return (
           <label
             key={grade}
+            onClick={(event) => {
+              if (event.detail > 0 && onTap) setTimeout(onTap)
+            }}
             className="relative flex min-h-14 cursor-pointer items-center justify-center px-0.5 hover:bg-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-4 has-[:focus-visible]:outline-ring"
           >
             <input
